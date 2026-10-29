@@ -1,0 +1,275 @@
+<?php
+namespace CodeFaeries\AdventCalendar\Ui;
+
+use CodeFaeries\AdventCalendar\Core\Calendar;
+
+// don't call the file directly
+if (!defined('ABSPATH')) exit();
+
+/** Settings page, under the WooCommerce menu, built from WordPress admin components. */
+class Admin
+{
+	const CAPABILITY = 'manage_woocommerce';
+
+	/** @var string page hook returned by add_submenu_page() */
+	private $hook = '';
+
+	public function register()
+	{
+		\add_action('admin_menu', array($this, 'menu'), 60);
+		\add_action('admin_enqueue_scripts', array($this, 'scripts'));
+		(new BoxEditor())->register();
+	}
+
+	public function menu()
+	{
+		$this->hook = (string) \add_submenu_page(
+			'woocommerce',
+			\__('My Christmas Advent Calendar', 'lws-advent-calendar'),
+			\__('My Christmas Advent Calendar', 'lws-advent-calendar'),
+			self::CAPABILITY,
+			CODEFAERIES_ADVENT_CALENDAR_PAGE,
+			array($this, 'page')
+		);
+	}
+
+	public function scripts($hook)
+	{
+		if ('' === $this->hook || $hook !== $this->hook) {
+			return;
+		}
+		// WooCommerce registers both handles on every admin page: its admin styles carry the selectWoo look.
+		\wp_enqueue_style('codefaeries-advent-calendar-admin', CODEFAERIES_ADVENT_CALENDAR_CSS . '/admin.css', array('woocommerce_admin_styles'), CODEFAERIES_ADVENT_CALENDAR_VERSION);
+		\wp_enqueue_script('codefaeries-advent-calendar-admin', CODEFAERIES_ADVENT_CALENDAR_JS . '/admin.js', array('jquery', 'selectWoo'), CODEFAERIES_ADVENT_CALENDAR_VERSION, true);
+	}
+
+	/** @return array id => array('title' => string, 'render' => callable printing the tab) */
+	private function tabs(): array
+	{
+		/** Lets an add-on add, replace or remove settings tabs. */
+		return (array) \apply_filters('codefaeries_advent_calendar_admin_tabs', array(
+			'boxes' => array(
+				'title'  => \__('Calendar', 'lws-advent-calendar'),
+				'render' => array($this, 'boxesTab'),
+			),
+			'pro'   => array(
+				'title'  => \__('My Christmas Advent Calendar Pro', 'lws-advent-calendar'),
+				'render' => array($this, 'proTab'),
+			),
+		));
+	}
+
+	public function page()
+	{
+		$tabs = $this->tabs();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- tab routing only
+		$current = isset($_GET['tab']) ? \sanitize_key(\wp_unslash($_GET['tab'])) : '';
+		if (!isset($tabs[$current])) {
+			$current = (string) \key($tabs);
+		}
+
+		echo '<div class="wrap lws-advent-calendar-admin">';
+		echo '<h1>' . \esc_html__('My Christmas Advent Calendar', 'lws-advent-calendar') . '</h1>';
+		echo '<nav class="nav-tab-wrapper" aria-label="' . \esc_attr__('My Christmas Advent Calendar settings', 'lws-advent-calendar') . '">';
+		foreach ($tabs as $id => $tab) {
+			\printf(
+				'<a href="%s" class="nav-tab%s"%s>%s</a>',
+				\esc_url(\add_query_arg(array('page' => CODEFAERIES_ADVENT_CALENDAR_PAGE, 'tab' => $id), \admin_url('admin.php'))),
+				$id === $current ? ' nav-tab-active' : '',
+				$id === $current ? ' aria-current="page"' : '',
+				\esc_html($tab['title'])
+			);
+		}
+		echo '</nav>';
+		if (isset($tabs[$current]['render']) && \is_callable($tabs[$current]['render'])) {
+			\call_user_func($tabs[$current]['render']);
+		}
+		echo '</div>';
+	}
+
+	public function boxesTab()
+	{
+		echo '<div class="notice notice-info inline"><p>' . $this->pageText() . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by pageText()
+
+		\printf(
+			'<div class="lws-advent-calendar-boxes" data-ajax-url="%s" data-nonce="%s" data-confirm="%s" data-error="%s" data-add-title="%s" data-edit-title="%s" data-search="%s">',
+			\esc_url(\admin_url('admin-ajax.php')),
+			\esc_attr(\wp_create_nonce(BoxEditor::NONCE)),
+			\esc_attr__('Delete this box? Its openings are deleted with it.', 'lws-advent-calendar'),
+			\esc_attr__('Something went wrong, please try again.', 'lws-advent-calendar'),
+			\esc_attr__('Add a box', 'lws-advent-calendar'),
+			\esc_attr__('Edit box', 'lws-advent-calendar'),
+			\esc_attr__('Search a coupon by its code', 'lws-advent-calendar')
+		);
+
+		echo '<div class="lws-advent-calendar-boxes__head"><div>';
+		echo '<h2>' . \esc_html__('Boxes', 'lws-advent-calendar') . '</h2>';
+		echo '<p>' . \esc_html__('Each logged-in customer can open each box once, on its opening date, and gets its reward. Add or delete boxes to change their number.', 'lws-advent-calendar') . '</p>';
+		echo '</div><button type="button" class="button lws-advent-calendar-boxes__add">' . \esc_html__('Add a box', 'lws-advent-calendar') . '</button></div>';
+
+		echo '<table class="wp-list-table widefat fixed striped table-view-list lws-advent-calendar-boxes__table"><thead><tr>';
+		echo '<th scope="col" class="column-primary">' . \esc_html__('Opening date', 'lws-advent-calendar') . '</th>';
+		foreach (array(\__('Label', 'lws-advent-calendar'), \__('Reward', 'lws-advent-calendar'), \__('Status', 'lws-advent-calendar')) as $column) {
+			echo '<th scope="col">' . \esc_html($column) . '</th>';
+		}
+		echo '</tr></thead><tbody>';
+		$boxes = Calendar::boxes();
+		foreach ($boxes as $box) {
+			$this->boxRow($box);
+		}
+		if (!$boxes) {
+			echo '<tr><td colspan="4">' . \esc_html__('No box yet: add one to show the calendar.', 'lws-advent-calendar') . '</td></tr>';
+		}
+		echo '</tbody></table>';
+
+		$this->dialog();
+		echo '</div>';
+	}
+
+	private function boxRow($box)
+	{
+		$date = \DateTimeImmutable::createFromFormat('!Y-m-d', $box->open_date, \wp_timezone());
+		$day = $date ? \wp_date(\get_option('date_format'), $date->getTimestamp()) : $box->open_date;
+		$isCoupon = 'coupon' === $box->reward_type;
+		$code = $isCoupon ? Calendar::couponCode($box) : '';
+		if ($isCoupon) {
+			/* translators: %s: coupon code */
+			$reward = '' === $code ? \__('Coupon deleted, choose another one', 'lws-advent-calendar') : \sprintf(\__('Coupon %s', 'lws-advent-calendar'), $code);
+		} else {
+			$reward = \wp_trim_words(\wp_strip_all_tags($box->reward_content), 12);
+		}
+		$isDemo = Calendar::isDemoBox((int) $box->id);
+
+		// Raw fields fill the edit dialog; a deleted coupon is left out so that another one must be chosen.
+		$fields = array(
+			'id'           => (int) $box->id,
+			'open_date'    => $box->open_date,
+			'label'        => $box->label,
+			'reward_type'  => $box->reward_type,
+			'reward_text'  => $isCoupon ? '' : $box->reward_content,
+			'coupon_id'    => '' === $code ? '' : $box->reward_content,
+			'coupon_code'  => $code,
+		);
+
+		\printf(
+			'<tr data-box="%1$s"><td class="has-row-actions column-primary"><strong><button type="button" class="button-link row-title lws-advent-calendar-boxes__edit">%2$s</button></strong>'
+			. '<div class="row-actions"><span class="edit"><button type="button" class="button-link lws-advent-calendar-boxes__edit" aria-label="%3$s">%4$s</button> | </span>'
+			. '<span class="delete"><button type="button" class="button-link button-link-delete lws-advent-calendar-boxes__delete" aria-label="%5$s">%6$s</button></span></div>'
+			// Below 783px WordPress folds the other cells; core's common.js unfolds the row with this button.
+			. '<button type="button" class="toggle-row"><span class="screen-reader-text">%11$s</span></button></td>'
+			. '<td data-colname="%12$s">%7$s</td><td data-colname="%13$s">%8$s</td>'
+			. '<td data-colname="%14$s"><span class="lws-advent-calendar-status lws-advent-calendar-status--%9$s">%10$s</span></td></tr>',
+			\esc_attr(\wp_json_encode($fields)),
+			\esc_html($day),
+			/* translators: %s: opening date of the box */
+			\esc_attr(\sprintf(\__('Edit the box of %s', 'lws-advent-calendar'), $day)),
+			\esc_html__('Edit', 'lws-advent-calendar'),
+			/* translators: %s: opening date of the box */
+			\esc_attr(\sprintf(\__('Delete the box of %s', 'lws-advent-calendar'), $day)),
+			\esc_html__('Delete', 'lws-advent-calendar'),
+			\esc_html($box->label),
+			\esc_html($reward),
+			$isDemo ? 'demo' : 'ready',
+			$isDemo ? \esc_html__('Demo reward, to replace', 'lws-advent-calendar') : \esc_html__('Ready', 'lws-advent-calendar'),
+			\esc_html__('Show more details', 'lws-advent-calendar'),
+			\esc_attr__('Label', 'lws-advent-calendar'),
+			\esc_attr__('Reward', 'lws-advent-calendar'),
+			\esc_attr__('Status', 'lws-advent-calendar')
+		);
+	}
+
+	private function dialog()
+	{
+		$id = 'lws-advent-calendar-box-';
+		?>
+		<dialog class="lws-advent-calendar-dialog" aria-labelledby="<?php echo \esc_attr($id); ?>title">
+			<form class="lws-advent-calendar-box-form" method="post">
+				<div class="lws-advent-calendar-dialog__header">
+					<h2 id="<?php echo \esc_attr($id); ?>title"></h2>
+					<button type="button" class="lws-advent-calendar-dialog__close" aria-label="<?php \esc_attr_e('Close', 'lws-advent-calendar'); ?>"><span class="dashicons dashicons-no-alt" aria-hidden="true"></span></button>
+				</div>
+				<div class="lws-advent-calendar-dialog__body">
+					<input type="hidden" name="id" value="0">
+
+					<label for="<?php echo \esc_attr($id); ?>date"><?php \esc_html_e('Opening date', 'lws-advent-calendar'); ?></label>
+					<div><input id="<?php echo \esc_attr($id); ?>date" type="date" name="open_date" required></div>
+
+					<label for="<?php echo \esc_attr($id); ?>label"><?php \esc_html_e('Label', 'lws-advent-calendar'); ?></label>
+					<div>
+						<input id="<?php echo \esc_attr($id); ?>label" type="text" name="label" maxlength="255" aria-describedby="<?php echo \esc_attr($id); ?>label-help">
+						<p class="description" id="<?php echo \esc_attr($id); ?>label-help"><?php \esc_html_e('Shown on the box door.', 'lws-advent-calendar'); ?></p>
+					</div>
+
+					<span class="lws-advent-calendar-dialog__label" aria-hidden="true"><?php \esc_html_e('Reward', 'lws-advent-calendar'); ?></span>
+					<fieldset>
+						<legend class="screen-reader-text"><?php \esc_html_e('Reward', 'lws-advent-calendar'); ?></legend>
+						<label><input type="radio" name="reward_type" value="text" checked> <?php \esc_html_e('Text', 'lws-advent-calendar'); ?></label>
+						<label><input type="radio" name="reward_type" value="coupon"> <?php \esc_html_e('Existing WooCommerce coupon', 'lws-advent-calendar'); ?></label>
+					</fieldset>
+
+					<label class="lws-advent-calendar-reward-text" for="<?php echo \esc_attr($id); ?>text"><?php \esc_html_e('Reward text', 'lws-advent-calendar'); ?></label>
+					<div class="lws-advent-calendar-reward-text"><textarea id="<?php echo \esc_attr($id); ?>text" name="reward_text" rows="4"></textarea></div>
+
+					<label class="lws-advent-calendar-reward-coupon" for="<?php echo \esc_attr($id); ?>coupon"><?php \esc_html_e('Coupon', 'lws-advent-calendar'); ?></label>
+					<div class="lws-advent-calendar-reward-coupon">
+						<div class="lws-advent-calendar-coupon-picker"><select id="<?php echo \esc_attr($id); ?>coupon" name="reward_coupon" aria-describedby="<?php echo \esc_attr($id); ?>coupon-help"></select></div>
+						<p class="description" id="<?php echo \esc_attr($id); ?>coupon-help">
+							<?php \esc_html_e('Its amount, validity and usage limits stay set in WooCommerce.', 'lws-advent-calendar'); ?>
+							<a href="<?php echo \esc_url(\admin_url('edit.php?post_type=shop_coupon')); ?>"><?php \esc_html_e('Manage coupons', 'lws-advent-calendar'); ?></a>
+						</p>
+					</div>
+
+					<div class="notice notice-error inline lws-advent-calendar-dialog__error" role="alert" hidden><p></p></div>
+				</div>
+				<div class="lws-advent-calendar-dialog__footer">
+					<button type="button" class="button lws-advent-calendar-dialog__cancel"><?php \esc_html_e('Cancel', 'lws-advent-calendar'); ?></button>
+					<button type="submit" class="button button-primary"><?php \esc_html_e('Save box', 'lws-advent-calendar'); ?></button>
+				</div>
+			</form>
+		</dialog>
+		<?php
+	}
+
+	public function proTab()
+	{
+		$features = array(
+			\__('Offer a product in a box, through an existing 100% coupon on that product.', 'lws-advent-calendar'),
+			\__('Show customers their streak of consecutive days.', 'lws-advent-calendar'),
+			\__('Statistics: unique customers, openings, average, longest and shortest streaks.', 'lws-advent-calendar'),
+			\__('Colour, background image and text of each box, for each state.', 'lws-advent-calendar'),
+			\__('Boxes shown in shuffled order, fixed once shuffled.', 'lws-advent-calendar'),
+			\__('More opening effects.', 'lws-advent-calendar'),
+		);
+
+		echo '<div class="card"><h2 class="title">' . \esc_html__('What My Christmas Advent Calendar Pro adds', 'lws-advent-calendar') . '</h2>';
+		echo '<ul class="ul-disc"><li>' . \implode('</li><li>', \array_map('esc_html', $features)) . '</li></ul>';
+		\printf(
+			'<p><a class="button button-primary" href="%s" target="_blank" rel="noopener">%s</a></p></div>',
+			\esc_url('https://plugins.longwatchstudio.com/'),
+			\esc_html__('My Christmas Advent Calendar Pro on Long Watch Studio', 'lws-advent-calendar')
+		);
+	}
+
+	/** @return string escaped HTML */
+	private function pageText(): string
+	{
+		$pageId = (int) \get_option('codefaeries_advent_calendar_page_id', 0);
+		$page = $pageId ? \get_post($pageId) : null;
+		$shortcode = '<code>[' . Shortcode::TAG . ']</code>';
+
+		if ($page && 'trash' !== $page->post_status) {
+			return \sprintf(
+				/* translators: 1: page title, 2: page status, 3: shortcode */
+				\esc_html__('The calendar is shown on the page %1$s (%2$s). You can also place the shortcode %3$s on any page.', 'lws-advent-calendar'),
+				\sprintf('<a href="%s">%s</a>', \esc_url(\get_edit_post_link($pageId)), \esc_html(\get_the_title($page))),
+				\esc_html(\get_post_status_object($page->post_status)->label),
+				$shortcode
+			);
+		}
+		return \sprintf(
+			/* translators: %s: shortcode */
+			\esc_html__('Place the shortcode %s on a page to show the calendar.', 'lws-advent-calendar'),
+			$shortcode
+		);
+	}
+}
