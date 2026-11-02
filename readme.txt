@@ -4,7 +4,7 @@ Tags: advent calendar, woocommerce, christmas, coupon, calendrier de l'avent
 Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.2.1
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -67,6 +67,9 @@ Deleting the plugin removes its settings, its boxes and its openings. The calend
 
 == Changelog ==
 
+= 0.3.0 =
+No change in this plugin: its version number follows My Christmas Advent Calendar Pro 0.3.0.
+
 = 0.2.1 =
 An advent calendar for WooCommerce: dated boxes, one opening per logged-in customer, text and coupon rewards.
 
@@ -81,6 +84,9 @@ An advent calendar for WooCommerce: dated boxes, one opening per logged-in custo
 * New: clean removal of settings, boxes and openings when the plugin is deleted.
 
 == Upgrade Notice ==
+
+= 0.3.0 =
+No change in this plugin, the update can wait.
 
 = 0.2.1 =
 First release.
