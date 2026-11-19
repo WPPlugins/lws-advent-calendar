@@ -5,7 +5,7 @@
  * Plugin URI: https://plugins.longwatchstudio.com/
  * Author: Long Watch Studio
  * Author URI: https://longwatchstudio.com
- * Version: 0.3.0
+ * Version: 0.3.1
  * Requires at least: 7.0
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
