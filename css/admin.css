@@ -175,3 +175,14 @@
 		align-items: flex-start;
 	}
 }
+
+.lws-advent-calendar-settings__group {
+	margin: 0 0 12px;
+}
+
+.lws-advent-calendar-settings__group legend {
+	padding: 0;
+	margin: 1em 0;
+	font-size: 1.3em;
+	font-weight: 600;
+}

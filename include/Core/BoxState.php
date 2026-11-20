@@ -33,4 +33,14 @@ class BoxState
 		// Y-m-d strings sort as their dates do.
 		return $openDate < $today ? self::MISSED : self::LOCKED;
 	}
+
+	/**
+	 * @param string $state One of the class constants.
+	 * @param string $missedPolicy A Settings::MISSED_* value.
+	 * @return bool Whether a box in that state can be opened now.
+	 */
+	public static function canOpen(string $state, string $missedPolicy): bool
+	{
+		return self::OPENABLE === $state || (self::MISSED === $state && Settings::MISSED_OPEN === $missedPolicy);
+	}
 }

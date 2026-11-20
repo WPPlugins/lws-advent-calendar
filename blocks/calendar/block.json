@@ -1,0 +1,15 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "lws-advent-calendar/calendar",
+	"title": "Advent Calendar",
+	"category": "woocommerce",
+	"description": "Shows the advent calendar, as the shortcode does.",
+	"icon": "calendar-alt",
+	"textdomain": "lws-advent-calendar",
+	"supports": {
+		"multiple": false,
+		"html": false
+	},
+	"editorScript": "codefaeries-advent-calendar-block"
+}

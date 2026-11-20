@@ -1,11 +1,11 @@
 <?php
 /**
  * Plugin Name: My Christmas Advent Calendar for WooCommerce
- * Description: An advent calendar for WooCommerce: each logged-in customer opens one box a day and gets its reward.
+ * Description: An advent calendar for WooCommerce: each customer opens one box a day, with or without an account, and gets its reward.
  * Plugin URI: https://plugins.longwatchstudio.com/
  * Author: Long Watch Studio
  * Author URI: https://longwatchstudio.com
- * Version: 0.3.1
+ * Version: 0.4.0
  * Requires at least: 7.0
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -41,17 +41,20 @@ final class CodeFaeries_AdventCalendar
 				}
 			});
 
-			if (\is_admin() && !(defined('DOING_AJAX') && DOING_AJAX)) {
-				\add_action('admin_init', array('\CodeFaeries\AdventCalendar\Updater', 'checkUpdate'));
-			}
+			// On every request: the front code needs the 0.4.0 schema as soon as the files are updated.
+			\add_action('init', array('\CodeFaeries\AdventCalendar\Updater', 'checkUpdate'), 1);
 
 			if (\is_admin()) {
 				(new \CodeFaeries\AdventCalendar\Ui\Admin())->register();
 			}
 
 			\add_action('init', array(new \CodeFaeries\AdventCalendar\Ui\Shortcode(), 'register'));
+			\add_action('init', array(new \CodeFaeries\AdventCalendar\Ui\Block(), 'register'));
 			(new \CodeFaeries\AdventCalendar\Ui\Ajax())->register();
 			(new \CodeFaeries\AdventCalendar\Core\CouponGuard())->register();
+			\CodeFaeries\AdventCalendar\Core\Privacy::register();
+			\add_action('wp_login', array('\CodeFaeries\AdventCalendar\Core\Participants', 'attachOnLogin'), 10, 2);
+			\add_action('user_register', array('\CodeFaeries\AdventCalendar\Core\Participants', 'attachOnRegister'));
 
 			register_activation_hook(__FILE__, array('\CodeFaeries\AdventCalendar\Updater', 'checkUpdate'));
 		}
@@ -77,6 +80,7 @@ final class CodeFaeries_AdventCalendar
 		global $wpdb;
 		$wpdb->codefaeriesAdventCalendarBoxes    = $wpdb->prefix . 'codefaeries_advent_calendar_boxes';
 		$wpdb->codefaeriesAdventCalendarOpenings = $wpdb->prefix . 'codefaeries_advent_calendar_openings';
+		$wpdb->codefaeriesAdventCalendarParticipants = $wpdb->prefix . 'codefaeries_advent_calendar_participants';
 	}
 }
 

@@ -19,6 +19,7 @@ class Admin
 		\add_action('admin_menu', array($this, 'menu'), 60);
 		\add_action('admin_enqueue_scripts', array($this, 'scripts'));
 		(new BoxEditor())->register();
+		(new SettingsTab())->register();
 	}
 
 	public function menu()
@@ -51,6 +52,10 @@ class Admin
 			'boxes' => array(
 				'title'  => \__('Calendar', 'lws-advent-calendar'),
 				'render' => array($this, 'boxesTab'),
+			),
+			SettingsTab::TAB => array(
+				'title'  => \__('Settings', 'lws-advent-calendar'),
+				'render' => array(new SettingsTab(), 'render'),
 			),
 			'pro'   => array(
 				'title'  => \__('My Christmas Advent Calendar Pro', 'lws-advent-calendar'),
@@ -104,7 +109,7 @@ class Admin
 
 		echo '<div class="lws-advent-calendar-boxes__head"><div>';
 		echo '<h2>' . \esc_html__('Boxes', 'lws-advent-calendar') . '</h2>';
-		echo '<p>' . \esc_html__('Each logged-in customer can open each box once, on its opening date, and gets its reward. Add or delete boxes to change their number.', 'lws-advent-calendar') . '</p>';
+		echo '<p>' . \esc_html__('Each customer can open each box once, on its opening date, and gets its reward. Add or delete boxes to change their number.', 'lws-advent-calendar') . '</p>';
 		echo '</div><button type="button" class="button lws-advent-calendar-boxes__add">' . \esc_html__('Add a box', 'lws-advent-calendar') . '</button></div>';
 
 		echo '<table class="wp-list-table widefat fixed striped table-view-list lws-advent-calendar-boxes__table"><thead><tr>';

@@ -15,6 +15,13 @@ class Calendar
 		return $wpdb->get_results("SELECT id, open_date, label, reward_type, reward_content FROM {$wpdb->codefaeriesAdventCalendarBoxes} ORDER BY open_date, id");
 	}
 
+	/** @param object[] $boxes from self::boxes()
+	 *  @return int when the next box opens, see NextBox::timestamp(); 0 when there is none. */
+	public static function nextBoxTimestamp(array $boxes): int
+	{
+		return NextBox::timestamp(\wp_list_pluck($boxes, 'open_date'), new \DateTimeImmutable('now'), \wp_timezone());
+	}
+
 	/** @return object|null */
 	public static function box(int $boxId)
 	{
@@ -26,17 +33,19 @@ class Calendar
 		));
 	}
 
-	/** @return int[] ids of the boxes the customer opened. */
-	public static function openedBoxIds(int $userId): array
+	/** @param int $opener Above 0 a user id, below 0 minus a participant id, 0 nobody.
+	 *  @return int[] ids of the boxes that opener opened. */
+	public static function openedBoxIds(int $opener): array
 	{
-		if (!$userId) {
+		if (!$opener) {
 			return array();
 		}
 		global $wpdb;
+		$column = $opener > 0 ? 'user_id' : 'participant_id';
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		return \array_map('intval', $wpdb->get_col($wpdb->prepare(
-			"SELECT box_id FROM {$wpdb->codefaeriesAdventCalendarOpenings} WHERE user_id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$userId
+			"SELECT box_id FROM {$wpdb->codefaeriesAdventCalendarOpenings} WHERE {$column} = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			\abs($opener)
 		)));
 	}
 
@@ -115,23 +124,28 @@ class Calendar
 		}
 	}
 
-	/** Records the opening once, the unique key on user and box refusing a second one.
-	 *  @return bool true if this call recorded it, false if it already existed. */
-	public static function recordOpening(int $userId, int $boxId): bool
+	/** Records the opening once, the unique key on user, participant and box refusing a second one.
+	 *  @param int $opener Above 0 a user id, below 0 minus a participant id, 0 nobody.
+	 *  @return bool true if this call recorded it, false if it already existed or there is no opener. */
+	public static function recordOpening(int $opener, int $boxId): bool
 	{
+		if (!$opener) {
+			return false;
+		}
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$inserted = $wpdb->query($wpdb->prepare(
-			"INSERT IGNORE INTO {$wpdb->codefaeriesAdventCalendarOpenings} (user_id, box_id, opened_at) VALUES (%d, %d, %s)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$userId,
+			"INSERT IGNORE INTO {$wpdb->codefaeriesAdventCalendarOpenings} (user_id, participant_id, box_id, opened_at) VALUES (%d, %d, %d, %s)", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$opener > 0 ? $opener : 0,
+			$opener < 0 ? -$opener : 0,
 			$boxId,
 			\gmdate('Y-m-d H:i:s')
 		));
 		if (1 !== $inserted) {
 			return false;
 		}
-		/** Fires once per opening, after it is recorded in the openings table. */
-		\do_action('codefaeries_advent_calendar_box_opened', $userId, $boxId);
+		/** Fires once per opening, after it is recorded in the openings table; the first argument is the opener. */
+		\do_action('codefaeries_advent_calendar_box_opened', $opener, $boxId);
 		return true;
 	}
 }

@@ -112,6 +112,32 @@
 	opacity: 0.45;
 }
 
+/* A late box the merchant leaves open reads as a closed, clickable box: no hatching, no fade, a pointer. Today's
+   box keeps its ring and shadow. :where() keeps each rule at two classes' weight, so that it ties with the rules
+   above and wins by coming after them, and an add-on stylesheet still outweighs it. */
+.lws-advent-calendar__box--missed[data-openable] :where(.lws-advent-calendar__door) {
+	border-style: solid;
+	border-color: rgba(0, 0, 0, 0.4);
+	border-color: color-mix(in srgb, currentColor 40%, transparent);
+	background: rgba(0, 0, 0, 0.05);
+	background: color-mix(in srgb, currentColor 5%, transparent);
+	cursor: pointer;
+}
+
+.lws-advent-calendar__box--missed[data-openable] :where(.lws-advent-calendar__door:hover) {
+	background: rgba(0, 0, 0, 0.12);
+	background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.lws-advent-calendar__box--missed[data-openable] :where(.lws-advent-calendar__door:focus-visible) {
+	outline: 2px solid currentColor;
+	outline-offset: 2px;
+}
+
+.lws-advent-calendar__box--missed[data-openable] :where(.lws-advent-calendar__label) {
+	opacity: 1;
+}
+
 /* Icons are drawn here: the door content goes through wp_kses_post(), which drops SVG. */
 .lws-advent-calendar__box--locked .lws-advent-calendar__door::after,
 .lws-advent-calendar__box--opened .lws-advent-calendar__door::after {
@@ -164,6 +190,16 @@
 
 .lws-advent-calendar > .lws-advent-calendar__status:not(:empty) {
 	margin-top: 0.75em;
+}
+
+/* The line under the grid: empty, it takes no room. */
+.lws-advent-calendar > .lws-advent-calendar__next {
+	margin: 0;
+	text-align: center;
+}
+
+.lws-advent-calendar > .lws-advent-calendar__next:not(:empty) {
+	margin-top: 1em;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -269,11 +305,13 @@
 }
 
 .lws-advent-calendar__dialog .lws-advent-calendar__dialog-content > *,
-.lws-advent-calendar__dialog .lws-advent-calendar__reward-heading > * {
+.lws-advent-calendar__dialog .lws-advent-calendar__reward-heading > *,
+.lws-advent-calendar__dialog .lws-advent-calendar__identify > * {
 	margin: 0;
 }
 
-.lws-advent-calendar__reward-icon {
+.lws-advent-calendar__reward-icon,
+.lws-advent-calendar__identify-icon {
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -295,7 +333,8 @@
 	opacity: 0.7;
 }
 
-.lws-advent-calendar__dialog .lws-advent-calendar__reward-title {
+.lws-advent-calendar__dialog .lws-advent-calendar__reward-title,
+.lws-advent-calendar__dialog .lws-advent-calendar__identify-title {
 	font-size: 1.75em;
 	line-height: 1.2;
 }
@@ -363,6 +402,62 @@
 /* Kept in the page for screen readers to announce its message, the empty status takes no room. */
 .lws-advent-calendar__dialog .lws-advent-calendar__apply-status:empty {
 	margin-top: -1.125em;
+}
+
+/* The e-mail form takes the place of the reward in the dialog, with the same rhythm. */
+.lws-advent-calendar__dialog .lws-advent-calendar__identify {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1.125em;
+	width: 100%;
+	margin: 0;
+}
+
+.lws-advent-calendar__dialog .lws-advent-calendar__identify-text {
+	font-size: 0.9375em;
+	line-height: 1.5;
+	opacity: 0.8;
+}
+
+.lws-advent-calendar__dialog .lws-advent-calendar__identify-field {
+	box-sizing: border-box;
+	width: 100%;
+	text-align: start;
+}
+
+.lws-advent-calendar__dialog .lws-advent-calendar__identify-field label {
+	display: block;
+	margin: 0 0 0.375em;
+	font-weight: 600;
+}
+
+.lws-advent-calendar__dialog .lws-advent-calendar__identify-field input {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: none;
+	margin: 0;
+}
+
+.lws-advent-calendar__dialog .lws-advent-calendar__identify-error {
+	color: #b81c23;
+	font-size: 0.875em;
+	font-weight: 600;
+}
+
+.lws-advent-calendar__dialog .lws-advent-calendar__identify-error:empty {
+	margin-top: -1.125em;
+}
+
+.lws-advent-calendar__dialog .lws-advent-calendar__identify-submit {
+	width: 100%;
+	margin: 0;
+}
+
+/* While the address is checked and the box opened, the button keeps the focus but shows it is at work. */
+.lws-advent-calendar__dialog .lws-advent-calendar__identify[aria-busy="true"] .lws-advent-calendar__identify-submit {
+	opacity: 0.6;
+	cursor: progress;
 }
 
 /* A locked box shows its padlock; its state is told to screen readers only. */

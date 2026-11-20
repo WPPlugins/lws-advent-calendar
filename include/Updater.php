@@ -1,6 +1,8 @@
 <?php
 namespace CodeFaeries\AdventCalendar;
 
+use CodeFaeries\AdventCalendar\Core\Settings;
+
 // don't call the file directly
 if (!defined('ABSPATH')) exit();
 
@@ -9,19 +11,38 @@ class Updater
 {
 	const BOX_COUNT = 24;
 	const PAGE_CONTENT = "<!-- wp:shortcode -->\n[codefaeries_advent_calendar]\n<!-- /wp:shortcode -->";
-	const OPTIONS = array('codefaeries_advent_calendar_version', 'codefaeries_advent_calendar_page_id', 'codefaeries_advent_calendar_demo_boxes');
+	const OPTIONS = array('codefaeries_advent_calendar_version', 'codefaeries_advent_calendar_page_id', 'codefaeries_advent_calendar_demo_boxes', Settings::OPTION);
 
 	public static function checkUpdate()
 	{
-		$oldVersion = \get_option('codefaeries_advent_calendar_version', '0');
-		if (\version_compare($oldVersion, CODEFAERIES_ADVENT_CALENDAR_VERSION, '<')) {
-			self::updateDatabaseTables();
-			if ('0' === $oldVersion) {
-				self::addDefaultBoxes();
-				self::addDraftPage();
-			}
-			\update_option('codefaeries_advent_calendar_version', CODEFAERIES_ADVENT_CALENDAR_VERSION);
+		// Runs on every request: the normal path is one autoloaded option read and a comparison.
+		$oldVersion = (string) \get_option('codefaeries_advent_calendar_version', '0');
+		if (!\version_compare($oldVersion, CODEFAERIES_ADVENT_CALENDAR_VERSION, '<')) {
+			return;
 		}
+		self::updateDatabaseTables();
+		// A failed key change leaves the old version stored, so the next request tries again.
+		if (3 !== self::openingsKeyColumnCount()) {
+			return;
+		}
+		if ('0' === $oldVersion) {
+			self::addDefaultBoxes();
+			self::addDraftPage();
+			// A new shop opens by e-mail; an update keeps no option, so an existing shop stays in login mode.
+			\add_option(Settings::OPTION, array('mode' => Settings::MODE_EMAIL, 'missed' => Settings::MISSED_LOCKED));
+		}
+		\update_option('codefaeries_advent_calendar_version', CODEFAERIES_ADVENT_CALENDAR_VERSION);
+	}
+
+	/** @return int number of columns of the unique key user_box of the openings table, 0 if there is none. */
+	private static function openingsKeyColumnCount(): int
+	{
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors(true);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$columns = $wpdb->get_results("SHOW INDEX FROM {$wpdb->codefaeriesAdventCalendarOpenings} WHERE Key_name = 'user_box'");
+		$wpdb->suppress_errors($suppress);
+		return \count((array) $columns);
 	}
 
 	private static function updateDatabaseTables()
@@ -43,16 +64,55 @@ class Updater
 		$sqlOpenings = "CREATE TABLE {$wpdb->codefaeriesAdventCalendarOpenings} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			user_id bigint(20) unsigned NOT NULL,
+			participant_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			box_id bigint(20) unsigned NOT NULL,
 			opened_at datetime NOT NULL,
 			PRIMARY KEY  (id),
-			UNIQUE KEY user_box (user_id,box_id),
+			UNIQUE KEY user_box (user_id,participant_id,box_id),
 			KEY box_id (box_id)
 		) $charsetCollate;";
+
+		$sqlParticipants = "CREATE TABLE {$wpdb->codefaeriesAdventCalendarParticipants} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			email varchar(190) NOT NULL,
+			user_id bigint(20) unsigned NULL,
+			created_at datetime NOT NULL,
+			ip_hash char(64) NOT NULL DEFAULT '',
+			PRIMARY KEY  (id),
+			UNIQUE KEY email (email)
+		) $charsetCollate;";
+
+		self::widenOpeningsKey();
 
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 		\dbDelta($sqlBoxes);
 		\dbDelta($sqlOpenings);
+		\dbDelta($sqlParticipants);
+	}
+
+	/** A 0.3.1 openings table has the two-column key user_box: dbDelta does not change a key in place, so
+	 *  the column, then the three-column key, are applied by ALTER, which keeps the rows. A second run finds
+	 *  a three-column key and does nothing. */
+	private static function widenOpeningsKey()
+	{
+		global $wpdb;
+		if (2 !== self::openingsKeyColumnCount()) {
+			return;
+		}
+		// A column left by an earlier failed run must not be added again.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$hasColumn = (bool) $wpdb->get_var("SHOW COLUMNS FROM {$wpdb->codefaeriesAdventCalendarOpenings} LIKE 'participant_id'");
+		$suppress = $wpdb->suppress_errors(true);
+		if (!$hasColumn) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->query("ALTER TABLE {$wpdb->codefaeriesAdventCalendarOpenings}
+				ADD COLUMN participant_id bigint(20) unsigned NOT NULL DEFAULT 0 AFTER user_id");
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->query("ALTER TABLE {$wpdb->codefaeriesAdventCalendarOpenings}
+			DROP KEY user_box,
+			ADD UNIQUE KEY user_box (user_id,participant_id,box_id)");
+		$wpdb->suppress_errors($suppress);
 	}
 
 	/** One box a day from December 1 to 24 of the current year, with a demo text reward. */
@@ -111,9 +171,17 @@ class Updater
 		}
 
 		global $wpdb;
-		foreach (array('codefaeries_advent_calendar_boxes', 'codefaeries_advent_calendar_openings') as $table) {
+		foreach (array('codefaeries_advent_calendar_boxes', 'codefaeries_advent_calendar_openings', 'codefaeries_advent_calendar_participants') as $table) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}{$table}");
 		}
+
+		// The rate-limit counters are transients named by RateLimit::transient(): the value row and the timeout row.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->query($wpdb->prepare(
+			"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->esc_like('_transient_codefaeries_advent_calendar_rl_') . '%',
+			$wpdb->esc_like('_transient_timeout_codefaeries_advent_calendar_rl_') . '%'
+		));
 	}
 }

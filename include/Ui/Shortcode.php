@@ -3,6 +3,7 @@ namespace CodeFaeries\AdventCalendar\Ui;
 
 use CodeFaeries\AdventCalendar\Core\BoxState;
 use CodeFaeries\AdventCalendar\Core\Calendar;
+use CodeFaeries\AdventCalendar\Core\Settings;
 
 // don't call the file directly
 if (!defined('ABSPATH')) exit();
@@ -30,16 +31,27 @@ class Shortcode
 		}
 
 		\wp_enqueue_style('codefaeries-advent-calendar');
+		// Without a logged-in user the page is the same for everyone, so that a page cache may keep it: in e-mail mode
+		// it holds no nonce and no participant's state, which the script fetches.
 		$userId = \get_current_user_id();
+		$emailMode = Settings::MODE_EMAIL === Settings::get()['mode'];
 
-		if ($userId) {
+		if ($userId || $emailMode) {
 			\wp_enqueue_script('codefaeries-advent-calendar');
 			$html = \sprintf(
-				'<div class="lws-advent-calendar" data-ajax-url="%s" data-nonce="%s" data-error="%s" data-copied="%s">',
+				'<div class="lws-advent-calendar" data-ajax-url="%s"%s data-error="%s" data-copied="%s" data-next-hours="%s" data-next-minutes="%s" data-next-date="%s" data-timezone="%s"%s>',
 				\esc_url(\admin_url('admin-ajax.php')),
-				\esc_attr(\wp_create_nonce(Ajax::NONCE)),
+				$userId ? ' data-nonce="' . \esc_attr(\wp_create_nonce(Ajax::NONCE)) . '"' : '',
 				\esc_attr__('Something went wrong, please try again.', 'lws-advent-calendar'),
-				\esc_attr__('Code copied', 'lws-advent-calendar')
+				\esc_attr__('Code copied', 'lws-advent-calendar'),
+				/* translators: 1: hours, 2: minutes */
+				\esc_attr__('The next box opens in %1$s h %2$s min', 'lws-advent-calendar'),
+				/* translators: %s: minutes */
+				\esc_attr__('The next box opens in %s min', 'lws-advent-calendar'),
+				/* translators: %s: date, such as December 1 */
+				\esc_attr__('The next box opens on %s', 'lws-advent-calendar'),
+				\esc_attr(\wp_timezone_string()),
+				$emailMode ? ' data-mode="' . \esc_attr(Settings::MODE_EMAIL) . '"' : ''
 			);
 		} else {
 			$html = '<div class="lws-advent-calendar">';
@@ -51,9 +63,11 @@ class Shortcode
 		}
 
 		$html .= '<ol class="lws-advent-calendar__grid">' . self::boxesHtml($boxes, $userId) . '</ol>';
+		// Empty in the page: the script writes the line, which also keeps a cached page right after midnight.
+		$html .= '<p class="lws-advent-calendar__next" data-next="' . Calendar::nextBoxTimestamp($boxes) . '"></p>';
 		$html .= '<p class="lws-advent-calendar__status" role="status" aria-live="polite"></p>';
 
-		if ($userId) {
+		if ($userId || $emailMode) {
 			$html .= \sprintf(
 				'<dialog class="lws-advent-calendar__dialog" tabindex="-1">'
 				. '<form method="dialog"><button type="submit" class="lws-advent-calendar__close" aria-label="%s">%s</button></form>'
@@ -62,8 +76,38 @@ class Shortcode
 				self::CLOSE_ICON
 			);
 		}
+		if (!$userId && $emailMode) {
+			$html .= self::identifyTemplate();
+		}
 
 		return $html . '</div>';
+	}
+
+	/** The e-mail form, which the script shows in the dialog when an unidentified visitor clicks a box. */
+	private static function identifyTemplate(): string
+	{
+		$id = \wp_unique_id('lws-advent-calendar-email-');
+		return \sprintf(
+			'<template class="lws-advent-calendar__identify-template">'
+			. '<form class="lws-advent-calendar__identify" novalidate data-invalid="%1$s" data-cookies="%9$s">'
+			. '<span class="lws-advent-calendar__identify-icon" aria-hidden="true">%2$s</span>'
+			. '<h2 class="lws-advent-calendar__identify-title">%3$s</h2>'
+			. '<p class="lws-advent-calendar__identify-text" id="%5$s-text">%4$s</p>'
+			. '<div class="lws-advent-calendar__identify-field"><label for="%5$s">%6$s</label>'
+			. '<input type="email" id="%5$s" name="email" autocomplete="email" required aria-describedby="%5$s-text %5$s-error"></div>'
+			. '<p class="lws-advent-calendar__identify-error" role="alert" id="%5$s-error"></p>'
+			. '<button type="submit" class="lws-advent-calendar__identify-submit %7$s">%8$s</button>'
+			. '</form></template>',
+			\esc_attr__('Please enter a valid e-mail address.', 'lws-advent-calendar'),
+			self::GIFT_ICON,
+			\esc_html__('Open your box', 'lws-advent-calendar'),
+			\esc_html__('Enter your e-mail address to open the boxes.', 'lws-advent-calendar'),
+			\esc_attr($id),
+			\esc_html__('E-mail address', 'lws-advent-calendar'),
+			\esc_attr(self::buttonClass() . ' alt'),
+			\esc_html__('Open the box', 'lws-advent-calendar'),
+			\esc_attr__('Your browser must accept cookies to open the boxes.', 'lws-advent-calendar')
+		);
 	}
 
 	/** @param object[] $boxes from Calendar::boxes() */
@@ -79,29 +123,38 @@ class Shortcode
 			BoxState::MISSED   => \__('Missed', 'lws-advent-calendar'),
 		);
 		$todayClass = 'lws-advent-calendar__door ' . self::buttonClass() . ' alt';
+		$settings = Settings::get();
+		$missedPolicy = $settings['missed'];
+		// In e-mail mode nobody's click on an openable box asks for the address; in login mode a visitor opens nothing.
+		$opens = 0 !== $userId || Settings::MODE_EMAIL === $settings['mode'];
 
 		/**
 		 * Lets an add-on reorder the boxes of the grid: the order of the page, of the keyboard and of screen readers.
 		 * @param object[] $boxes from Calendar::boxes(), ordered by opening date.
-		 * @param int $userId the customer, 0 for a visitor.
+		 * @param int $userId the opener (positive customer id, negative participant id), 0 for nobody.
 		 */
 		$boxes = (array) \apply_filters('codefaeries_advent_calendar_boxes', $boxes, $userId);
 
 		$html = '';
 		foreach ($boxes as $box) {
 			$state = BoxState::of($box->open_date, $now, $timezone, \in_array((int) $box->id, $opened, true));
-			$disabled = BoxState::LOCKED === $state || BoxState::MISSED === $state || (!$userId && BoxState::OPENABLE === $state);
+			$openable = $opens && BoxState::canOpen($state, $missedPolicy);
+			$disabled = BoxState::OPENED !== $state && !$openable;
+			$stateLabel = $stateLabels[$state];
+			if ($openable && BoxState::MISSED === $state) {
+				$stateLabel = \__('Missed, still open', 'lws-advent-calendar');
+			}
 			$door = \sprintf(
 				'<span class="lws-advent-calendar__label">%s</span> <span class="lws-advent-calendar__state">%s</span>',
 				\esc_html($box->label),
-				\esc_html($stateLabels[$state])
+				\esc_html($stateLabel)
 			);
 			/**
 			 * Content of the door button, passed through wp_kses_post(); the state text is what screen readers hear.
 			 * @param string $door HTML: the label and the state of the box.
 			 * @param object $box
 			 * @param string $state one of the BoxState constants.
-			 * @param int $userId the customer, 0 for a visitor.
+			 * @param int $userId the opener (positive customer id, negative participant id), 0 for nobody.
 			 */
 			$door = (string) \apply_filters('codefaeries_advent_calendar_door_content', $door, $box, $state, $userId);
 			/**
@@ -109,7 +162,7 @@ class Shortcode
 			 * @param string $html
 			 * @param object $box
 			 * @param string $state one of the BoxState constants.
-			 * @param int $userId the customer, 0 for a visitor.
+			 * @param int $userId the opener (positive customer id, negative participant id), 0 for nobody.
 			 */
 			$afterDoor = (string) \apply_filters('codefaeries_advent_calendar_after_door', '', $box, $state, $userId);
 			/**
@@ -117,11 +170,11 @@ class Shortcode
 			 * @param string $class keep lws-advent-calendar__door, which the script finds the door by.
 			 * @param object $box
 			 * @param string $state one of the BoxState constants.
-			 * @param int $userId the customer, 0 for a visitor.
+			 * @param int $userId the opener (positive customer id, negative participant id), 0 for nobody.
 			 */
 			$doorClass = (string) \apply_filters('codefaeries_advent_calendar_door_class', BoxState::OPENABLE === $state ? $todayClass : 'lws-advent-calendar__door', $box, $state, $userId);
 			$html .= \sprintf(
-				'<li class="lws-advent-calendar__box lws-advent-calendar__box--%1$s" data-box="%2$d" data-state="%1$s">'
+				'<li class="lws-advent-calendar__box lws-advent-calendar__box--%1$s" data-box="%2$d" data-state="%1$s"%8$s>'
 				. '<button type="button" class="%7$s"%3$s>%4$s</button>%5$s%6$s</li>',
 				\esc_attr($state),
 				(int) $box->id,
@@ -129,7 +182,8 @@ class Shortcode
 				\wp_kses_post($door),
 				$afterDoor,
 				BoxState::OPENED === $state ? self::rewardHtml($box, $userId) : '',
-				\esc_attr($doorClass)
+				\esc_attr($doorClass),
+				$openable ? ' data-openable="1"' : ''
 			);
 		}
 		return $html;
@@ -210,7 +264,7 @@ class Shortcode
 		 * HTML an add-on shows after the reward, at the bottom of the dialog. Called for each opened box of the grid.
 		 * @param string $html
 		 * @param object $box the box, from Calendar::box().
-		 * @param int $userId the customer who opened it.
+		 * @param int $userId the opener (positive customer id, negative participant id).
 		 */
 		$html .= (string) \apply_filters('codefaeries_advent_calendar_after_reward', '', $box, $userId);
 

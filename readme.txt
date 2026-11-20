@@ -4,27 +4,29 @@ Tags: advent calendar, woocommerce, christmas, christmas calendar, calendrier de
 Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.3.1
+Stable tag: 0.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-An advent calendar for your WooCommerce shop: each logged-in customer opens one box a day and wins a text or coupon reward.
+An advent calendar for your WooCommerce shop: customers open one box a day, with or without an account, and win a text or coupon reward.
 
 == Description ==
 
-My Christmas Advent Calendar adds an advent calendar to your WooCommerce shop. Every box has an opening date and a reward. On that day, each logged-in customer can open the box once and see the reward in a dialog.
+My Christmas Advent Calendar adds an advent calendar to your WooCommerce shop. Every box has an opening date and a reward. On that day, each customer can open the box once and see the reward in a dialog. You choose whether customers log in to open boxes, or give an e-mail address once and open boxes without an account.
 
 A Christmas calendar gives your customers a reason to come back to your shop every day of December: a discount code one day, free shipping the next, a kind word or a gift idea in between. The calendar is ready on activation, with 24 boxes to fill and a page to publish.
 
 = For your customers =
 
-* A grid of boxes, shown on any page with the `[codefaeries_advent_calendar]` shortcode.
+* A grid of boxes, shown on any page with the `[codefaeries_advent_calendar]` shortcode or the "Advent Calendar" block.
 * Four box states: locked, open today, opened, and missed for a past day left unopened.
 * Today's box takes the look of your theme's main shop button, the other boxes a quiet surface drawn from your text color.
 * One opening per box and per customer, checked again by the server.
+* A line under the grid says when the next box opens.
 * A short door opening effect, skipped for visitors who asked for reduced motion.
 * Coupon rewards come with an "Apply to cart" button.
-* Visitors who are not logged in see the grid and a link to log in or create an account.
+* Visitors can open boxes without an account: they type an e-mail address once, then open one box a day. A logged-in customer has nothing to type. If you prefer, require a login instead, and visitors then see the grid and a link to log in or create an account.
+* A visitor who later logs in or creates an account keeps the boxes already opened.
 
 = For you =
 
@@ -32,7 +34,9 @@ A Christmas calendar gives your customers a reason to come back to your shop eve
 * A draft page holding the shortcode is created for you to review and publish.
 * Set the opening date, label and reward of each box, and add or delete boxes.
 * Reward a box with a text, or with a WooCommerce coupon you pick from your published coupons. Amount, validity and usage limits stay set in WooCommerce.
-* A coupon won in a box is refused to customers who did not open that box.
+* A coupon won in a box is refused to customers who did not open that box. A visitor who won it can use it at checkout without an account, on the same browser, or after entering the same address on the calendar again.
+* Choose who can open boxes in the Settings tab: customers who are logged in, or visitors who give an e-mail address. The e-mail address is not verified.
+* Choose what happens to a box nobody opened on its day: closed for good, or still openable later.
 * The calendar inherits the fonts, colors and buttons of your theme.
 
 = My Christmas Advent Calendar Pro =
@@ -65,7 +69,7 @@ My Christmas Advent Calendar calls no third-party service and loads nothing from
 
 = Where does the calendar show? =
 
-On any page holding the `[codefaeries_advent_calendar]` shortcode. On activation the plugin creates a draft page named "Advent Calendar" with the shortcode in it: review it, publish it, and link to it from your menu or your newsletter.
+On any page holding the `[codefaeries_advent_calendar]` shortcode or the "Advent Calendar" block of the block editor, which shows what the shortcode shows. On activation the plugin creates a draft page named "Advent Calendar" with the shortcode in it: review it, publish it, and link to it from your menu or your newsletter.
 
 = Can customers see a reward before its day? =
 
@@ -77,7 +81,11 @@ On its opening date, in the time zone of your site (Settings > General).
 
 = What happens to a box nobody opened on its day? =
 
-It shows as missed and stays closed. Each box can be opened on its own day only.
+By default it shows as missed and stays closed for good. See "Can a box be opened after its day?" below to change that.
+
+= Can a box be opened after its day? =
+
+Yes, if you choose so. In the Settings tab, "Late boxes" is either "closed for good" (the default) or "can still be opened later": a box nobody opened on its day then stays openable, and each customer still opens each box once. Boxes of days to come stay closed in both cases.
 
 = Is it only for December 1 to 24? =
 
@@ -85,7 +93,16 @@ No. The 24 December boxes are a starting point: you can change the date of each 
 
 = Can customers open a box without an account? =
 
-No. Opening a box requires a logged-in customer, so that each customer opens each box once.
+Yes. In the Settings tab, "Who can open boxes" has two choices:
+
+* "Customers must be logged in to open boxes.": visitors see the grid and a link to log in or create an account. Sites that update from an earlier version keep this choice until you change it.
+* "Visitors open boxes by giving an e-mail address, no account needed.": a visitor types an e-mail address once, then opens one box a day without an account. A logged-in customer has nothing to type. A new installation starts with this choice.
+
+The e-mail address is not verified by an e-mail: someone can type an address that is not theirs. Boxes opened as a visitor follow the visitor when they log in or create an account.
+
+= What data does the calendar store about a visitor? =
+
+When boxes open by e-mail address: the address, the boxes opened and when, a keyed hash of the IP address (the address itself is not stored), used to limit abuse, and a cookie holding a signed identifier for 60 days. A visitor's openings are linked to the account they later log in to or create. For a logged-in customer, the plugin stores which boxes the account opened and when. Nothing is sent to a third party. The data appears in the WordPress export and erase personal data tools, a suggested text is added to your privacy policy page, and everything is removed when you delete the plugin.
 
 = Does My Christmas Advent Calendar create coupons? =
 
@@ -101,7 +118,7 @@ Four themes, five ways a box opens, a free product as a reward, the customer's s
 
 = What happens to my data when I delete the plugin? =
 
-Deleting the plugin removes its settings, its boxes and its openings. The calendar page is removed only if it is still the untouched draft created on activation.
+Deleting the plugin removes its settings, its boxes, its openings and the e-mail addresses of visitors. The calendar page is removed only if it is still the untouched draft created on activation.
 
 == Screenshots ==
 
@@ -116,6 +133,17 @@ Deleting the plugin removes its settings, its boxes and its openings. The calend
 9. Pro: the Candy cane theme.
 
 == Changelog ==
+
+= 0.4.0 =
+Visitors can open boxes without an account.
+
+* New: "Who can open boxes" setting: by account, or by e-mail address. In e-mail mode a visitor types an address once, then opens one box a day; a logged-in customer has nothing to type. The address is not verified.
+* New: sites that update keep opening by account until you change the setting; a new installation starts with the e-mail address.
+* New: "Late boxes" setting: a box nobody opened on its day stays closed for good, as before, or can still be opened later.
+* New: an "Advent Calendar" block for the block editor, showing what the shortcode shows.
+* New: a line under the grid says when the next box opens.
+* New: a coupon won by a visitor is accepted at checkout without an account, and boxes opened as a visitor follow the visitor when they log in or create an account.
+* New: personal data of visitors in the WordPress export and erase tools, a suggested text for your privacy policy, and removal of everything when the plugin is deleted.
 
 = 0.3.1 =
 No change in this plugin: its version number follows My Christmas Advent Calendar Pro 0.3.1.
@@ -137,6 +165,9 @@ An advent calendar for WooCommerce: dated boxes, one opening per logged-in custo
 * New: clean removal of settings, boxes and openings when the plugin is deleted.
 
 == Upgrade Notice ==
+
+= 0.4.0 =
+Adds opening without an account and late boxes. Your site keeps its current behaviour, login required and late boxes closed, until you change the settings.
 
 = 0.3.1 =
 No change in this plugin, the update can wait.

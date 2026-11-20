@@ -3,66 +3,125 @@ namespace CodeFaeries\AdventCalendar\Ui;
 
 use CodeFaeries\AdventCalendar\Core\BoxState;
 use CodeFaeries\AdventCalendar\Core\Calendar;
+use CodeFaeries\AdventCalendar\Core\Opener;
+use CodeFaeries\AdventCalendar\Core\Participants;
+use CodeFaeries\AdventCalendar\Core\RateLimit;
+use CodeFaeries\AdventCalendar\Core\Settings;
 
 // don't call the file directly
 if (!defined('ABSPATH')) exit();
 
-/** Ajax endpoints of the calendar, for logged-in customers only. */
+/** Ajax endpoints of the calendar, for customers and, in e-mail mode, for visitors identified by an address. */
 class Ajax
 {
-	const NONCE        = 'codefaeries_advent_calendar';
-	const OPEN_ACTION  = 'codefaeries_advent_calendar_open';
-	const APPLY_ACTION = 'codefaeries_advent_calendar_apply_coupon';
+	const NONCE           = 'codefaeries_advent_calendar';
+	const STATE_ACTION    = 'codefaeries_advent_calendar_state';
+	const IDENTIFY_ACTION = 'codefaeries_advent_calendar_identify';
+	const OPEN_ACTION     = 'codefaeries_advent_calendar_open';
+	const APPLY_ACTION    = 'codefaeries_advent_calendar_apply_coupon';
 
 	public function register()
 	{
-		\add_action('wp_ajax_' . self::OPEN_ACTION, array($this, 'open'));
-		\add_action('wp_ajax_' . self::APPLY_ACTION, array($this, 'applyCoupon'));
+		$handlers = array(
+			self::STATE_ACTION    => 'state',
+			self::IDENTIFY_ACTION => 'identify',
+			self::OPEN_ACTION     => 'open',
+			self::APPLY_ACTION    => 'applyCoupon',
+		);
+		foreach ($handlers as $action => $method) {
+			\add_action('wp_ajax_' . $action, array($this, $method));
+			\add_action('wp_ajax_nopriv_' . $action, array($this, $method));
+		}
+	}
+
+	/** The grid and a fresh nonce for whoever is asking: a read, so no nonce, and never cached. */
+	public function state()
+	{
+		\nocache_headers();
+		\wp_send_json_success($this->stateData(Opener::current()));
+	}
+
+	/** Recognises a visitor by an e-mail address, then answers the state of that participant. */
+	public function identify()
+	{
+		$this->limit('identify');
+		if (Settings::MODE_EMAIL !== Settings::get()['mode']) {
+			$this->refuse();
+		}
+		$this->checkNonce();
+		if (\is_user_logged_in()) {
+			\wp_send_json_success($this->stateData(Opener::current()));
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above
+		$email = isset($_POST['email']) && \is_string($_POST['email']) ? \sanitize_email(\wp_unslash($_POST['email'])) : '';
+		$participantId = Participants::findOrCreate($email, RateLimit::ipHash());
+		if ($participantId <= 0) {
+			\wp_send_json_error(array('message' => \__('Please enter a valid e-mail address.', 'lws-advent-calendar')), 400);
+		}
+		Opener::remember($participantId);
+
+		\wp_send_json_success($this->stateData(-$participantId));
 	}
 
 	/** Opens a box once, then returns the refreshed grid; the reward sits in the opened box. */
 	public function open()
 	{
-		\check_ajax_referer(self::NONCE, 'nonce');
+		if (!\is_user_logged_in()) {
+			$this->limit('open');
+		}
+		$this->requireAccount();
+		$this->checkNonce();
 
-		$userId = \get_current_user_id();
+		$opener = Opener::current();
+		if (!$opener) {
+			\wp_send_json_error(array('message' => \__('Enter your e-mail address to open the boxes.', 'lws-advent-calendar'), 'needEmail' => true), 401);
+		}
 		$box = $this->requestedBox();
 
-		$state = BoxState::of($box->open_date, new \DateTimeImmutable('now'), \wp_timezone(), \in_array((int) $box->id, Calendar::openedBoxIds($userId), true));
-		if (BoxState::OPENABLE !== $state && BoxState::OPENED !== $state) {
+		$state = BoxState::of($box->open_date, new \DateTimeImmutable('now'), \wp_timezone(), \in_array((int) $box->id, Calendar::openedBoxIds($opener), true));
+		if (!BoxState::canOpen($state, Settings::get()['missed']) && BoxState::OPENED !== $state) {
 			\wp_send_json_error(array(
 				'message' => \__('This box cannot be opened today.', 'lws-advent-calendar'),
-				'html'    => Shortcode::boxesHtml(Calendar::boxes(), $userId),
+				'html'    => Shortcode::boxesHtml(Calendar::boxes(), $opener),
 			), 409);
 		}
 
-		$alreadyOpened = BoxState::OPENED === $state || !Calendar::recordOpening($userId, (int) $box->id);
+		$alreadyOpened = BoxState::OPENED === $state || !Calendar::recordOpening($opener, (int) $box->id);
 
 		\wp_send_json_success(array(
 			'box'        => (int) $box->id,
 			'justOpened' => !$alreadyOpened,
 			'message'    => $alreadyOpened ? \__('You had already opened this box.', 'lws-advent-calendar') : '',
-			'html'       => Shortcode::boxesHtml(Calendar::boxes(), $userId),
+			'html'       => Shortcode::boxesHtml(Calendar::boxes(), $opener),
 		));
 	}
 
 	/** Applies the coupon of an opened box to the cart. */
 	public function applyCoupon()
 	{
-		\check_ajax_referer(self::NONCE, 'nonce');
+		$this->requireAccount();
+		$this->checkNonce();
 
-		$userId = \get_current_user_id();
+		$opener = Opener::current();
 		$box = $this->requestedBox();
 		$code = Calendar::couponCode($box);
-		if ('' === $code || !\in_array((int) $box->id, Calendar::openedBoxIds($userId), true)) {
+		if ('' === $code || !\in_array((int) $box->id, Calendar::openedBoxIds($opener), true)) {
 			\wp_send_json_error(array('message' => \__('This box holds no coupon for you.', 'lws-advent-calendar')), 403);
 		}
 
 		if (null === \WC()->cart) {
 			\wc_load_cart();
 		}
-		/** Lets an add-on prepare the cart before the coupon is applied, such as adding the product the coupon is for. */
-		\do_action('codefaeries_advent_calendar_before_apply_coupon', new \WC_Coupon($code), $box, $userId);
+		// WooCommerce keeps a guest cart only when a customer session cookie exists.
+		if (!\is_user_logged_in() && \WC()->session && !\WC()->session->has_session()) {
+			\WC()->session->set_customer_session_cookie(true);
+		}
+		/**
+		 * Lets an add-on prepare the cart before the coupon is applied, such as adding the product the coupon is for.
+		 * The third argument is the opener: a user id, or minus a participant id.
+		 */
+		\do_action('codefaeries_advent_calendar_before_apply_coupon', new \WC_Coupon($code), $box, $opener);
 		$applied = \WC()->cart->has_discount($code) || \WC()->cart->apply_coupon($code);
 
 		$messages = array();
@@ -82,6 +141,52 @@ class Ajax
 			\wp_send_json_success($data);
 		}
 		\wp_send_json_error($data, 409);
+	}
+
+	/** @return array{html: string, nonce: string, identified: bool, nextBox: int} */
+	private function stateData(int $opener): array
+	{
+		$boxes = Calendar::boxes();
+		return array(
+			'html'       => Shortcode::boxesHtml($boxes, $opener),
+			'nonce'      => \wp_create_nonce(self::NONCE),
+			'identified' => 0 !== $opener,
+			'nextBox'    => Calendar::nextBoxTimestamp($boxes),
+		);
+	}
+
+	/** Counts the attempt before any work, so that refused ones count too; over the limit the request ends with a 429. */
+	private function limit(string $bucket)
+	{
+		list($max, $seconds) = RateLimit::limitOf($bucket);
+		if (!RateLimit::allow($bucket, RateLimit::ipHash(), $max, $seconds)) {
+			\wp_send_json_error(array('message' => \__('Too many attempts, please try again later.', 'lws-advent-calendar')), 429);
+		}
+	}
+
+	/** Ends the request with a 403: this action is not open to that request. */
+	private function refuse()
+	{
+		\wp_send_json_error(array('message' => \__('You cannot do this.', 'lws-advent-calendar')), 403);
+	}
+
+	/** In login mode only a logged-in user writes, whatever cookie the request carries. */
+	private function requireAccount()
+	{
+		if (!\is_user_logged_in() && Settings::MODE_LOGIN === Settings::get()['mode']) {
+			$this->refuse();
+		}
+	}
+
+	/** A missing or stale nonce ends the request with a 403 marked staleNonce, which the page answers by refreshing its state and replaying. */
+	private function checkNonce()
+	{
+		if (!\check_ajax_referer(self::NONCE, 'nonce', false)) {
+			\wp_send_json_error(array(
+				'message'    => \__('Your session expired, please try again.', 'lws-advent-calendar'),
+				'staleNonce' => true,
+			), 403);
+		}
 	}
 
 	/** @return object the box named by the request, or the request ends with a 404. */

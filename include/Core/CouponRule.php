@@ -9,16 +9,16 @@ class CouponRule
 {
 	/**
 	 * @param int[] $boxIdsHoldingCode Boxes whose reward is this coupon code.
-	 * @param int $userId Customer, 0 for a guest.
-	 * @param int[] $openedBoxIds Boxes that customer opened.
-	 * @return bool false only for a box coupon the customer did not win.
+	 * @param int $opener Above 0 a user id, below 0 minus a participant id, 0 nobody.
+	 * @param int[] $openedBoxIds Boxes that opener opened.
+	 * @return bool false only for a box coupon the opener did not win.
 	 */
-	public static function allows(array $boxIdsHoldingCode, int $userId, array $openedBoxIds): bool
+	public static function allows(array $boxIdsHoldingCode, int $opener, array $openedBoxIds): bool
 	{
 		if (!$boxIdsHoldingCode) {
 			return true;
 		}
-		if (!$userId) {
+		if (!$opener) {
 			return false;
 		}
 		return (bool) \array_intersect($boxIdsHoldingCode, $openedBoxIds);
