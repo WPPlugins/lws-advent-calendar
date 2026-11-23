@@ -1,6 +1,15 @@
 (function ($) {
 	'use strict';
 
+	var reset = document.querySelector('.lws-advent-calendar-look-reset');
+	if (reset) {
+		reset.addEventListener('click', function (event) {
+			event.preventDefault();
+			var input = document.getElementById('lws-advent-calendar-look-color');
+			input.value = input.dataset.default;
+		});
+	}
+
 	var root = document.querySelector('.lws-advent-calendar-boxes');
 	if (!root) {
 		return;

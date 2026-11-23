@@ -1,6 +1,7 @@
 <?php
 namespace CodeFaeries\AdventCalendar;
 
+use CodeFaeries\AdventCalendar\Core\Look;
 use CodeFaeries\AdventCalendar\Core\Settings;
 
 // don't call the file directly
@@ -11,7 +12,7 @@ class Updater
 {
 	const BOX_COUNT = 24;
 	const PAGE_CONTENT = "<!-- wp:shortcode -->\n[codefaeries_advent_calendar]\n<!-- /wp:shortcode -->";
-	const OPTIONS = array('codefaeries_advent_calendar_version', 'codefaeries_advent_calendar_page_id', 'codefaeries_advent_calendar_demo_boxes', Settings::OPTION);
+	const OPTIONS = array('codefaeries_advent_calendar_version', 'codefaeries_advent_calendar_page_id', 'codefaeries_advent_calendar_demo_boxes', Settings::OPTION, Look::OPTION);
 
 	public static function checkUpdate()
 	{
@@ -30,6 +31,8 @@ class Updater
 			self::addDraftPage();
 			// A new shop opens by e-mail; an update keeps no option, so an existing shop stays in login mode.
 			\add_option(Settings::OPTION, array('mode' => Settings::MODE_EMAIL, 'missed' => Settings::MISSED_LOCKED));
+			// Only a new install gets the Tradition look; an update keeps no option and so keeps the style of its site.
+			\add_option(Look::OPTION, array('theme' => Look::TRADITION, 'color' => ''));
 		}
 		\update_option('codefaeries_advent_calendar_version', CODEFAERIES_ADVENT_CALENDAR_VERSION);
 	}

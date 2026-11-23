@@ -20,6 +20,7 @@ class Admin
 		\add_action('admin_enqueue_scripts', array($this, 'scripts'));
 		(new BoxEditor())->register();
 		(new SettingsTab())->register();
+		(new AppearanceTab())->register();
 	}
 
 	public function menu()
@@ -56,6 +57,10 @@ class Admin
 			SettingsTab::TAB => array(
 				'title'  => \__('Settings', 'lws-advent-calendar'),
 				'render' => array(new SettingsTab(), 'render'),
+			),
+			AppearanceTab::TAB => array(
+				'title'  => \__('Appearance', 'lws-advent-calendar'),
+				'render' => array(new AppearanceTab(), 'render'),
 			),
 			'pro'   => array(
 				'title'  => \__('My Christmas Advent Calendar Pro', 'lws-advent-calendar'),
@@ -250,7 +255,7 @@ class Admin
 		echo '<ul class="ul-disc"><li>' . \implode('</li><li>', \array_map('esc_html', $features)) . '</li></ul>';
 		\printf(
 			'<p><a class="button button-primary" href="%s" target="_blank" rel="noopener">%s</a></p></div>',
-			\esc_url('https://plugins.longwatchstudio.com/'),
+			\esc_url('https://plugins.longwatchstudio.com/product/my-christmas-advent-calendar-pro/'),
 			\esc_html__('My Christmas Advent Calendar Pro on Long Watch Studio', 'lws-advent-calendar')
 		);
 	}

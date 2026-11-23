@@ -1,9 +1,9 @@
 <?php return array(
     'root' => array(
         'name' => 'longwatchstudio/lws-advent-calendar',
-        'pretty_version' => '0.4.0',
-        'version' => '0.4.0.0',
-        'reference' => '488a8ab14a0769aa29a43b72e9c747d79522b5e5',
+        'pretty_version' => '0.5.0',
+        'version' => '0.5.0.0',
+        'reference' => 'a7166e75783974917764ac8012a6d618897af46e',
         'type' => 'wordpress-plugin',
         'install_path' => __DIR__ . '/../../',
         'aliases' => array(),
@@ -11,9 +11,9 @@
     ),
     'versions' => array(
         'longwatchstudio/lws-advent-calendar' => array(
-            'pretty_version' => '0.4.0',
-            'version' => '0.4.0.0',
-            'reference' => '488a8ab14a0769aa29a43b72e9c747d79522b5e5',
+            'pretty_version' => '0.5.0',
+            'version' => '0.5.0.0',
+            'reference' => 'a7166e75783974917764ac8012a6d618897af46e',
             'type' => 'wordpress-plugin',
             'install_path' => __DIR__ . '/../../',
             'aliases' => array(),

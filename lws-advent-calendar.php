@@ -5,7 +5,7 @@
  * Plugin URI: https://plugins.longwatchstudio.com/
  * Author: Long Watch Studio
  * Author URI: https://longwatchstudio.com
- * Version: 0.4.0
+ * Version: 0.5.0
  * Requires at least: 7.0
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -50,6 +50,7 @@ final class CodeFaeries_AdventCalendar
 
 			\add_action('init', array(new \CodeFaeries\AdventCalendar\Ui\Shortcode(), 'register'));
 			\add_action('init', array(new \CodeFaeries\AdventCalendar\Ui\Block(), 'register'));
+			\add_action('init', array(new \CodeFaeries\AdventCalendar\Ui\ThemeFront(), 'register'));
 			(new \CodeFaeries\AdventCalendar\Ui\Ajax())->register();
 			(new \CodeFaeries\AdventCalendar\Core\CouponGuard())->register();
 			\CodeFaeries\AdventCalendar\Core\Privacy::register();
