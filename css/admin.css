@@ -11,6 +11,14 @@
 	margin: 16px 0 8px;
 }
 
+.lws-advent-calendar-boxes__tools,
+.lws-advent-calendar-boxes__preview {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
 .lws-advent-calendar-boxes__head h2 {
 	margin: 0 0 4px;
 }

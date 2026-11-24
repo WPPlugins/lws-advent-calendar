@@ -3,6 +3,7 @@ namespace CodeFaeries\AdventCalendar\Ui;
 
 use CodeFaeries\AdventCalendar\Core\BoxState;
 use CodeFaeries\AdventCalendar\Core\Calendar;
+use CodeFaeries\AdventCalendar\Core\Clock;
 use CodeFaeries\AdventCalendar\Core\Settings;
 
 // don't call the file directly
@@ -35,11 +36,12 @@ class Shortcode
 		// it holds no nonce and no participant's state, which the script fetches.
 		$userId = \get_current_user_id();
 		$emailMode = Settings::MODE_EMAIL === Settings::get()['mode'];
+		$preview = Preview::active() && $userId;
 
 		if ($userId || $emailMode) {
 			\wp_enqueue_script('codefaeries-advent-calendar');
 			$html = \sprintf(
-				'<div class="lws-advent-calendar" data-ajax-url="%s"%s data-error="%s" data-copied="%s" data-next-hours="%s" data-next-minutes="%s" data-next-date="%s" data-timezone="%s"%s>',
+				'<div class="lws-advent-calendar" data-ajax-url="%s"%s data-error="%s" data-copied="%s" data-next-hours="%s" data-next-minutes="%s" data-next-date="%s" data-timezone="%s"%s%s>',
 				\esc_url(\admin_url('admin-ajax.php')),
 				$userId ? ' data-nonce="' . \esc_attr(\wp_create_nonce(Ajax::NONCE)) . '"' : '',
 				\esc_attr__('Something went wrong, please try again.', 'lws-advent-calendar'),
@@ -51,7 +53,9 @@ class Shortcode
 				/* translators: %s: date, such as December 1 */
 				\esc_attr__('The next box opens on %s', 'lws-advent-calendar'),
 				\esc_attr(\wp_timezone_string()),
-				$emailMode ? ' data-mode="' . \esc_attr(Settings::MODE_EMAIL) . '"' : ''
+				$emailMode ? ' data-mode="' . \esc_attr(Settings::MODE_EMAIL) . '"' : '',
+				// The preview's instant stands in for the browser clock in the next box line; only this uncached page has it.
+				$preview ? ' data-preview="' . \esc_attr(Clock::fixedDay()) . '" data-preview-nonce="' . \esc_attr(\wp_create_nonce(Preview::NONCE)) . '" data-now="' . Clock::now()->getTimestamp() . '"' : ''
 			);
 		} else {
 			$html = '<div class="lws-advent-calendar">';
@@ -62,6 +66,16 @@ class Shortcode
 			);
 		}
 
+		if ($preview) {
+			$html .= \sprintf(
+				'<p class="lws-advent-calendar__preview">%s</p>',
+				\esc_html(\sprintf(
+					/* translators: %s: date */
+					\__('Preview on %s: nothing you open here is recorded.', 'lws-advent-calendar'),
+					\wp_date(\get_option('date_format'), Clock::now()->getTimestamp())
+				))
+			);
+		}
 		$html .= '<ol class="lws-advent-calendar__grid">' . self::boxesHtml($boxes, $userId) . '</ol>';
 		// Empty in the page: the script writes the line, which also keeps a cached page right after midnight.
 		$html .= '<p class="lws-advent-calendar__next" data-next="' . Calendar::nextBoxTimestamp($boxes) . '"></p>';
@@ -110,11 +124,14 @@ class Shortcode
 		);
 	}
 
-	/** @param object[] $boxes from Calendar::boxes() */
-	public static function boxesHtml(array $boxes, int $userId): string
+	/**
+	 * @param object[] $boxes from Calendar::boxes()
+	 * @param int[] $alsoOpened ids of boxes to show as opened, with their reward, though nothing records them
+	 */
+	public static function boxesHtml(array $boxes, int $userId, array $alsoOpened = array()): string
 	{
-		$opened = Calendar::openedBoxIds($userId);
-		$now = new \DateTimeImmutable('now');
+		$opened = \array_merge(Calendar::openedBoxIds($userId), $alsoOpened);
+		$now = Clock::now();
 		$timezone = \wp_timezone();
 		$stateLabels = array(
 			BoxState::LOCKED   => \__('Locked', 'lws-advent-calendar'),
@@ -143,6 +160,11 @@ class Shortcode
 			$stateLabel = $stateLabels[$state];
 			if ($openable && BoxState::MISSED === $state) {
 				$stateLabel = \__('Missed, still open', 'lws-advent-calendar');
+			}
+			$lockedMessage = '';
+			if (BoxState::LOCKED === $state && '' !== $settings['locked_message']) {
+				$opensAt = new \DateTimeImmutable($box->open_date . ' 00:00:00', $timezone);
+				$lockedMessage = ' data-locked-message="' . \esc_attr(\str_replace('{date}', \wp_date(\get_option('date_format'), $opensAt->getTimestamp(), $timezone), $settings['locked_message'])) . '"';
 			}
 			$door = \sprintf(
 				'<span class="lws-advent-calendar__label">%s</span> <span class="lws-advent-calendar__state">%s</span>',
@@ -174,7 +196,7 @@ class Shortcode
 			 */
 			$doorClass = (string) \apply_filters('codefaeries_advent_calendar_door_class', BoxState::OPENABLE === $state ? $todayClass : 'lws-advent-calendar__door', $box, $state, $userId);
 			$html .= \sprintf(
-				'<li class="lws-advent-calendar__box lws-advent-calendar__box--%1$s" data-box="%2$d" data-state="%1$s"%8$s>'
+				'<li class="lws-advent-calendar__box lws-advent-calendar__box--%1$s" data-box="%2$d" data-state="%1$s"%8$s%9$s>'
 				. '<button type="button" class="%7$s"%3$s>%4$s</button>%5$s%6$s</li>',
 				\esc_attr($state),
 				(int) $box->id,
@@ -183,7 +205,8 @@ class Shortcode
 				$afterDoor,
 				BoxState::OPENED === $state ? self::rewardHtml($box, $userId) : '',
 				\esc_attr($doorClass),
-				$openable ? ' data-openable="1"' : ''
+				$openable ? ' data-openable="1"' : '',
+				$lockedMessage
 			);
 		}
 		return $html;
@@ -218,7 +241,9 @@ class Shortcode
 				$reward['button'] = \__('Apply to cart', 'lws-advent-calendar');
 			}
 		} else {
-			$reward['text'] = \wpautop(\wp_kses_post($box->reward_content));
+			$reward['text'] = Calendar::isLegacyReward((int) $box->id)
+				? \wpautop(\wp_kses_post((string) $box->reward_content))
+				: RewardText::render((string) $box->reward_content);
 		}
 
 		/**
@@ -246,13 +271,17 @@ class Shortcode
 				\esc_html__('Tap the code to copy it', 'lws-advent-calendar')
 			);
 		}
-		$html .= \wp_kses_post($reward['text']);
+		$html .= RewardText::kses((string) $reward['text']);
 		if ('' !== $reward['description']) {
 			$html .= '<p class="lws-advent-calendar__reward-description">' . \wp_kses_post($reward['description']) . '</p>';
 		}
 		if ('' !== $reward['code'] && '' !== $reward['button']) {
+			$preview = Preview::active();
+			if ($preview) {
+				$reward['button'] = \__('Apply to cart (preview)', 'lws-advent-calendar');
+			}
 			$html .= \sprintf(
-				'<button type="button" class="lws-advent-calendar__apply %s" data-box="%d">%s</button>'
+				'<button type="button" class="lws-advent-calendar__apply %s" data-box="%d"' . ($preview ? ' disabled' : '') . '>%s</button>'
 				. '<p class="lws-advent-calendar__apply-status" role="status" aria-live="polite"></p>',
 				\esc_attr(self::buttonClass() . ' alt'),
 				(int) $box->id,

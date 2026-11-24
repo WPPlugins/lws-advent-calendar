@@ -13,9 +13,11 @@ class BoxEditor
 	const SAVE_ACTION   = 'codefaeries_advent_calendar_save_box';
 	const DELETE_ACTION = 'codefaeries_advent_calendar_delete_box';
 	const SEARCH_ACTION = 'codefaeries_advent_calendar_search_coupons';
+	const SEASON_ACTION = 'codefaeries_advent_calendar_next_season';
 
 	public function register()
 	{
+		\add_action('wp_ajax_' . self::SEASON_ACTION, array($this, 'nextSeason'));
 		\add_action('wp_ajax_' . self::SAVE_ACTION, array($this, 'save'));
 		\add_action('wp_ajax_' . self::DELETE_ACTION, array($this, 'delete'));
 		\add_action('wp_ajax_' . self::SEARCH_ACTION, array($this, 'searchCoupons'));
@@ -43,7 +45,8 @@ class BoxEditor
 			}
 			$box['reward_content'] = (string) $couponId;
 		} else {
-			$box['reward_content'] = isset($_POST['reward_text']) ? \wp_kses_post(\wp_unslash($_POST['reward_text'])) : '';
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- RewardText::kses() sanitizes it
+			$box['reward_content'] = isset($_POST['reward_text']) ? RewardText::kses(\wp_unslash($_POST['reward_text'])) : '';
 			if ('' === \trim($box['reward_content'])) {
 				$this->fail(\__('Please enter a reward.', 'lws-advent-calendar'));
 			}
@@ -53,6 +56,10 @@ class BoxEditor
 		// phpcs:enable
 		if (!$boxId) {
 			$this->fail(\__('The box could not be saved.', 'lws-advent-calendar'));
+		}
+		Calendar::forgetLegacyReward($boxId);
+		if ('text' === $box['reward_type']) {
+			RewardText::warm($box['reward_content']);
 		}
 		\wp_send_json_success(array('box' => $boxId));
 	}
@@ -66,6 +73,31 @@ class BoxEditor
 			$this->fail(\__('The box could not be deleted.', 'lws-advent-calendar'));
 		}
 		\wp_send_json_success();
+	}
+
+	public function nextSeason()
+	{
+		$this->checkRequest();
+		// A replayed request (a lost answer, a second tab) carries the dates its page showed, which moved since.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked by checkRequest()
+		$fingerprint = isset($_POST['fingerprint']) ? \sanitize_text_field(\wp_unslash($_POST['fingerprint'])) : '';
+		// Two requests sent together: the second one waits, then reads the dates the first one moved.
+		$current = '' !== $fingerprint && Calendar::lockSeason();
+		if ($current) {
+			$current = \hash_equals(Calendar::datesFingerprint(), $fingerprint);
+			$moved = $current ? Calendar::startNextSeason() : 0;
+			Calendar::unlockSeason();
+		}
+		if (!$current) {
+			$this->fail(\__('The box dates changed since this page was loaded. Reload the page.', 'lws-advent-calendar'), 409);
+		}
+		if (Calendar::SEASON_NOT_RESTORED === $moved) {
+			$this->fail(\__('The new season could not be started, and some box dates could not be put back. Check the dates in the boxes tab.', 'lws-advent-calendar'), 500);
+		}
+		if ($moved < 0) {
+			$this->fail(\__('The new season could not be started. Nothing was changed.', 'lws-advent-calendar'), 500);
+		}
+		\wp_send_json_success(array('moved' => $moved));
 	}
 
 	/** Published coupons whose code holds the search term, in the shape selectWoo reads. */

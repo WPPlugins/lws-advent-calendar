@@ -192,6 +192,14 @@
 	margin-top: 0.75em;
 }
 
+/* The banner of the admin's dated preview. */
+.lws-advent-calendar > .lws-advent-calendar__preview {
+	margin: 0 0 1em;
+	padding: 0.5em 0.75em;
+	border: 1px dashed currentColor;
+	text-align: center;
+}
+
 /* The line under the grid: empty, it takes no room. */
 .lws-advent-calendar > .lws-advent-calendar__next {
 	margin: 0;
@@ -388,6 +396,20 @@
 	font-size: 0.9375em;
 	line-height: 1.5;
 	opacity: 0.8;
+}
+
+/* A reward video takes the width of the window and keeps its 16:9 shape, whatever size the provider gave it. */
+.lws-advent-calendar__dialog .lws-advent-calendar__dialog-content > :has(> iframe) {
+	align-self: stretch;
+}
+
+.lws-advent-calendar__dialog .lws-advent-calendar__dialog-content iframe {
+	display: block;
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 100%;
+	height: auto;
+	aspect-ratio: 16 / 9;
 }
 
 .lws-advent-calendar__dialog .lws-advent-calendar__apply {

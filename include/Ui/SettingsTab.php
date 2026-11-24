@@ -57,6 +57,14 @@ class SettingsTab
 		$this->radios(\__('Who can open boxes', 'lws-advent-calendar'), 'mode', $modes, $settings['mode']);
 		$this->radios(\__('Late boxes', 'lws-advent-calendar'), 'missed', $policies, $settings['missed']);
 
+		echo '<p class="lws-advent-calendar-settings__group"><label for="lws-advent-calendar-locked-message"><strong>' . \esc_html__('Message on a locked box', 'lws-advent-calendar') . '</strong></label><br>';
+		\printf(
+			'<input type="text" id="lws-advent-calendar-locked-message" class="regular-text" name="settings[locked_message]" value="%s" maxlength="%d" aria-describedby="lws-advent-calendar-locked-message-help"></p>',
+			\esc_attr($settings['locked_message']),
+			(int) Settings::LOCKED_MESSAGE_MAX
+		);
+		echo '<p class="description" id="lws-advent-calendar-locked-message-help">' . \esc_html__("{date} is replaced by the box's opening date. Leave empty for no message.", 'lws-advent-calendar') . '</p>';
+
 		\submit_button();
 		echo '</form>';
 	}

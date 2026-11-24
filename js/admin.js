@@ -14,6 +14,20 @@
 	if (!root) {
 		return;
 	}
+	var preview = root.querySelector('.lws-advent-calendar-boxes__preview');
+	if (preview) {
+		var previewDate = preview.querySelector('input');
+		var previewLink = preview.querySelector('a');
+		var previewSync = function () {
+			var url = new URL(preview.dataset.base, window.location.href);
+			url.searchParams.set(preview.dataset.arg, previewDate.value);
+			url.searchParams.set('_wpnonce', preview.dataset.previewNonce);
+			previewLink.href = url.toString();
+		};
+		previewDate.addEventListener('input', previewSync);
+		previewDate.addEventListener('change', previewSync);
+	}
+
 	var dialog = root.querySelector('.lws-advent-calendar-dialog');
 	var form = dialog.querySelector('form');
 	var error = dialog.querySelector('.lws-advent-calendar-dialog__error');
@@ -113,6 +127,29 @@
 
 	root.querySelector('.lws-advent-calendar-boxes__add').addEventListener('click', function () {
 		edit(null);
+	});
+
+	var season = root.querySelector('.lws-advent-calendar-boxes__season');
+	season.addEventListener('click', function () {
+		if (season.disabled || !window.confirm(root.dataset.seasonConfirm)) {
+			return;
+		}
+		season.disabled = true;
+		var data = new FormData();
+		data.append('fingerprint', season.dataset.fingerprint || '');
+		post('codefaeries_advent_calendar_next_season', data)
+			.then(function (json) {
+				if (json.success) {
+					window.location.reload();
+					return;
+				}
+				season.disabled = false;
+				window.alert((json.data && json.data.message) || root.dataset.error);
+			})
+			.catch(function () {
+				season.disabled = false;
+				window.alert(root.dataset.error);
+			});
 	});
 
 	root.querySelector('tbody').addEventListener('click', function (event) {

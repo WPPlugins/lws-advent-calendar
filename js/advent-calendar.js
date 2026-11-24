@@ -44,7 +44,9 @@
 	function writeNext(root) {
 		var line = root.querySelector('.lws-advent-calendar__next');
 		var next = line ? Number(line.dataset.next) : 0;
-		var seconds = next - Date.now() / 1000;
+		// A preview reasons from its fixed instant, which the page gives; anywhere else, from the browser clock.
+		var now = root.dataset.now ? Number(root.dataset.now) : Date.now() / 1000;
+		var seconds = next - now;
 		var text = '';
 		if (!line) {
 			return;
@@ -169,6 +171,10 @@
 		body.append('action', action);
 		if (root.dataset.nonce) {
 			body.append('nonce', root.dataset.nonce);
+		}
+		if (root.dataset.preview) {
+			body.append('preview', root.dataset.preview);
+			body.append('previewNonce', root.dataset.previewNonce || '');
 		}
 		Object.keys(fields || {}).forEach(function (name) {
 			body.append(name, fields[name]);
@@ -334,6 +340,8 @@
 		var box = door.closest('.lws-advent-calendar__box');
 		if ('opened' === box.dataset.state) {
 			showReward(root, box.dataset.box);
+		} else if (box.dataset.lockedMessage) {
+			setStatus(root, box.dataset.lockedMessage);
 		} else if (box.dataset.openable) {
 			if ('email' === root.dataset.mode && !root.dataset.identified && canAskEmail(root)) {
 				askEmail(root, box.dataset.box);

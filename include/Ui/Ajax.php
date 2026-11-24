@@ -3,6 +3,7 @@ namespace CodeFaeries\AdventCalendar\Ui;
 
 use CodeFaeries\AdventCalendar\Core\BoxState;
 use CodeFaeries\AdventCalendar\Core\Calendar;
+use CodeFaeries\AdventCalendar\Core\Clock;
 use CodeFaeries\AdventCalendar\Core\Opener;
 use CodeFaeries\AdventCalendar\Core\Participants;
 use CodeFaeries\AdventCalendar\Core\RateLimit;
@@ -38,6 +39,7 @@ class Ajax
 	public function state()
 	{
 		\nocache_headers();
+		Preview::beginOnAjax();
 		\wp_send_json_success($this->stateData(Opener::current()));
 	}
 
@@ -67,39 +69,49 @@ class Ajax
 	/** Opens a box once, then returns the refreshed grid; the reward sits in the opened box. */
 	public function open()
 	{
+		$preview = Preview::beginOnAjax();
 		if (!\is_user_logged_in()) {
 			$this->limit('open');
 		}
 		$this->requireAccount();
 		$this->checkNonce();
 
-		$opener = Opener::current();
+		// A preview never creates a participant: without an opener of its own, the admin is the one who opens.
+		$opener = Opener::current() ?: ($preview ? \get_current_user_id() : 0);
 		if (!$opener) {
 			\wp_send_json_error(array('message' => \__('Enter your e-mail address to open the boxes.', 'lws-advent-calendar'), 'needEmail' => true), 401);
 		}
 		$box = $this->requestedBox();
 
-		$state = BoxState::of($box->open_date, new \DateTimeImmutable('now'), \wp_timezone(), \in_array((int) $box->id, Calendar::openedBoxIds($opener), true));
+		$state = BoxState::of($box->open_date, Clock::now(),\wp_timezone(), \in_array((int) $box->id, Calendar::openedBoxIds($opener), true));
 		if (!BoxState::canOpen($state, Settings::get()['missed']) && BoxState::OPENED !== $state) {
-			\wp_send_json_error(array(
-				'message' => \__('This box cannot be opened today.', 'lws-advent-calendar'),
-				'html'    => Shortcode::boxesHtml(Calendar::boxes(), $opener),
-			), 409);
+			$this->cannotOpen($opener);
 		}
 
-		$alreadyOpened = BoxState::OPENED === $state || !Calendar::recordOpening($opener, (int) $box->id);
+		// A preview records nothing: the box only shows as opened in the grid it answers.
+		$alreadyOpened = BoxState::OPENED === $state;
+		if (!$alreadyOpened && !$preview && !Calendar::recordOpening($opener, (int) $box->id, $box->open_date)) {
+			// Refused because another request recorded it first, or because the box moved since it was read.
+			$alreadyOpened = \in_array((int) $box->id, Calendar::openedBoxIds($opener), true);
+			if (!$alreadyOpened) {
+				$this->cannotOpen($opener);
+			}
+		}
 
 		\wp_send_json_success(array(
 			'box'        => (int) $box->id,
 			'justOpened' => !$alreadyOpened,
 			'message'    => $alreadyOpened ? \__('You had already opened this box.', 'lws-advent-calendar') : '',
-			'html'       => Shortcode::boxesHtml(Calendar::boxes(), $opener),
+			'html'       => Shortcode::boxesHtml(Calendar::boxes(), $opener, $preview && !$alreadyOpened ? array((int) $box->id) : array()),
 		));
 	}
 
 	/** Applies the coupon of an opened box to the cart. */
 	public function applyCoupon()
 	{
+		if (Preview::beginOnAjax()) {
+			$this->refuse();
+		}
 		$this->requireAccount();
 		$this->checkNonce();
 
@@ -141,6 +153,14 @@ class Ajax
 			\wp_send_json_success($data);
 		}
 		\wp_send_json_error($data, 409);
+	}
+
+	private function cannotOpen(int $opener)
+	{
+		\wp_send_json_error(array(
+			'message' => \__('This box cannot be opened today.', 'lws-advent-calendar'),
+			'html'    => Shortcode::boxesHtml(Calendar::boxes(), $opener),
+		), 409);
 	}
 
 	/** @return array{html: string, nonce: string, identified: bool, nextBox: int} */

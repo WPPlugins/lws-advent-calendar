@@ -2,6 +2,7 @@
 namespace CodeFaeries\AdventCalendar\Ui;
 
 use CodeFaeries\AdventCalendar\Core\Calendar;
+use CodeFaeries\AdventCalendar\Core\Clock;
 
 // don't call the file directly
 if (!defined('ABSPATH')) exit();
@@ -102,20 +103,24 @@ class Admin
 		echo '<div class="notice notice-info inline"><p>' . $this->pageText() . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by pageText()
 
 		\printf(
-			'<div class="lws-advent-calendar-boxes" data-ajax-url="%s" data-nonce="%s" data-confirm="%s" data-error="%s" data-add-title="%s" data-edit-title="%s" data-search="%s">',
+			'<div class="lws-advent-calendar-boxes" data-ajax-url="%s" data-nonce="%s" data-confirm="%s" data-error="%s" data-add-title="%s" data-edit-title="%s" data-search="%s" data-season-confirm="%s">',
 			\esc_url(\admin_url('admin-ajax.php')),
 			\esc_attr(\wp_create_nonce(BoxEditor::NONCE)),
 			\esc_attr__('Delete this box? Its openings are deleted with it.', 'lws-advent-calendar'),
 			\esc_attr__('Something went wrong, please try again.', 'lws-advent-calendar'),
 			\esc_attr__('Add a box', 'lws-advent-calendar'),
 			\esc_attr__('Edit box', 'lws-advent-calendar'),
-			\esc_attr__('Search a coupon by its code', 'lws-advent-calendar')
+			\esc_attr__('Search a coupon by its code', 'lws-advent-calendar'),
+			\esc_attr__('Start a new season? Every box moves one year later and every opening is deleted: coupons won so far will be refused at checkout, and statistics and streaks start again.', 'lws-advent-calendar')
 		);
 
 		echo '<div class="lws-advent-calendar-boxes__head"><div>';
 		echo '<h2>' . \esc_html__('Boxes', 'lws-advent-calendar') . '</h2>';
 		echo '<p>' . \esc_html__('Each customer can open each box once, on its opening date, and gets its reward. Add or delete boxes to change their number.', 'lws-advent-calendar') . '</p>';
-		echo '</div><button type="button" class="button lws-advent-calendar-boxes__add">' . \esc_html__('Add a box', 'lws-advent-calendar') . '</button></div>';
+		echo '</div><div class="lws-advent-calendar-boxes__tools">';
+		$this->previewControl(Calendar::boxes());
+		echo '<button type="button" class="button lws-advent-calendar-boxes__season" data-fingerprint="' . \esc_attr(Calendar::datesFingerprint()) . '">' . \esc_html__('Move every date one year later', 'lws-advent-calendar') . '</button> ';
+		echo '<button type="button" class="button lws-advent-calendar-boxes__add">' . \esc_html__('Add a box', 'lws-advent-calendar') . '</button></div></div>';
 
 		echo '<table class="wp-list-table widefat fixed striped table-view-list lws-advent-calendar-boxes__table"><thead><tr>';
 		echo '<th scope="col" class="column-primary">' . \esc_html__('Opening date', 'lws-advent-calendar') . '</th>';
@@ -134,6 +139,50 @@ class Admin
 
 		$this->dialog();
 		echo '</div>';
+	}
+
+	/**
+	 * @return string where the calendar page can be seen by the admin: its address when published, its
+	 *                preview link when a draft, '' when there is no page or it is in the trash.
+	 */
+	public function previewBaseUrl(): string
+	{
+		$pageId = (int) \get_option('codefaeries_advent_calendar_page_id', 0);
+		$page = $pageId ? \get_post($pageId) : null;
+		if (!$page || 'trash' === $page->post_status) {
+			return '';
+		}
+		if ('publish' === $page->post_status) {
+			return (string) \get_permalink($pageId);
+		}
+		return (string) \get_preview_post_link($pageId);
+	}
+
+	/** Prints the date field and the link that shows the calendar page on that day; the advice when there is no page. */
+	private function previewControl(array $boxes)
+	{
+		$base = $this->previewBaseUrl();
+		if ('' === $base) {
+			return;
+		}
+		$today = Clock::now()->setTimezone(\wp_timezone())->format('Y-m-d');
+		$day = $today;
+		foreach ($boxes as $box) {
+			if ($box->open_date > $today) {
+				$day = $box->open_date;
+				break;
+			}
+		}
+		\printf(
+			'<div class="lws-advent-calendar-boxes__preview" data-base="%s" data-preview-nonce="%s" data-arg="%s"><label for="lws-advent-calendar-preview-date">%s</label> <input type="date" id="lws-advent-calendar-preview-date" value="%s"> <a class="button lws-advent-calendar-boxes__preview-link" href="%s" target="_blank" rel="noopener">%s</a></div>',
+			\esc_url($base),
+			\esc_attr(\wp_create_nonce(Preview::NONCE)),
+			\esc_attr(Preview::QUERY_ARG),
+			\esc_html__('Preview on', 'lws-advent-calendar'),
+			\esc_attr($day),
+			\esc_url(Preview::url($base, $day)),
+			\esc_html__('Preview', 'lws-advent-calendar')
+		);
 	}
 
 	private function boxRow($box)
@@ -218,7 +267,9 @@ class Admin
 					</fieldset>
 
 					<label class="lws-advent-calendar-reward-text" for="<?php echo \esc_attr($id); ?>text"><?php \esc_html_e('Reward text', 'lws-advent-calendar'); ?></label>
-					<div class="lws-advent-calendar-reward-text"><textarea id="<?php echo \esc_attr($id); ?>text" name="reward_text" rows="4"></textarea></div>
+					<div class="lws-advent-calendar-reward-text"><textarea id="<?php echo \esc_attr($id); ?>text" name="reward_text" rows="4" aria-describedby="<?php echo \esc_attr($id); ?>text-help"></textarea>
+							<p class="description" id="<?php echo \esc_attr($id); ?>text-help"><?php \esc_html_e('Shortcodes run in the reward. A YouTube or Vimeo address alone on its line shows the video.', 'lws-advent-calendar'); ?></p>
+						</div>
 
 					<label class="lws-advent-calendar-reward-coupon" for="<?php echo \esc_attr($id); ?>coupon"><?php \esc_html_e('Coupon', 'lws-advent-calendar'); ?></label>
 					<div class="lws-advent-calendar-reward-coupon">

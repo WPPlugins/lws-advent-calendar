@@ -5,7 +5,7 @@
  * Plugin URI: https://plugins.longwatchstudio.com/
  * Author: Long Watch Studio
  * Author URI: https://longwatchstudio.com
- * Version: 0.5.0
+ * Version: 0.6.0
  * Requires at least: 7.0
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -23,6 +23,14 @@ if (defined('CODEFAERIES_ADVENT_CALENDAR_FILE')) return;
 // A project embedding the plugin through composer autoloads its classes from its own vendor/.
 if (\is_readable(__DIR__ . '/vendor/autoload.php')) {
 	require_once __DIR__ . '/vendor/autoload.php';
+} else {
+	// A copy taken from git has no vendor/: map the namespace to include/ as composer would.
+	\spl_autoload_register(function ($class) {
+		$prefix = 'CodeFaeries\\AdventCalendar\\';
+		if (0 !== \strpos($class, $prefix)) return;
+		$file = __DIR__ . '/include/' . \str_replace('\\', '/', \substr($class, \strlen($prefix))) . '.php';
+		if (\is_readable($file)) require $file;
+	});
 }
 
 /** That class holds the entire plugin. */
@@ -52,6 +60,7 @@ final class CodeFaeries_AdventCalendar
 			\add_action('init', array(new \CodeFaeries\AdventCalendar\Ui\Block(), 'register'));
 			\add_action('init', array(new \CodeFaeries\AdventCalendar\Ui\ThemeFront(), 'register'));
 			(new \CodeFaeries\AdventCalendar\Ui\Ajax())->register();
+			(new \CodeFaeries\AdventCalendar\Ui\Preview())->register();
 			(new \CodeFaeries\AdventCalendar\Core\CouponGuard())->register();
 			\CodeFaeries\AdventCalendar\Core\Privacy::register();
 			\add_action('wp_login', array('\CodeFaeries\AdventCalendar\Core\Participants', 'attachOnLogin'), 10, 2);

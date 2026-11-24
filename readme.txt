@@ -4,7 +4,7 @@ Tags: advent calendar, woocommerce, christmas, christmas calendar, calendrier de
 Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.5.0
+Stable tag: 0.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,6 +39,10 @@ A Christmas calendar gives your customers a reason to come back to your shop eve
 * Choose who can open boxes in the Settings tab: customers who are logged in, or visitors who give an e-mail address. The e-mail address is not verified.
 * Choose what happens to a box nobody opened on its day: closed for good, or still openable later.
 * Choose the look in the Appearance tab: the Christmas tradition scene, or your site's style, where the calendar inherits the fonts, colors and buttons of your theme. In the Christmas scene, the color of the doors and buttons can be changed.
+* Put shortcodes and YouTube or Vimeo videos in the reward text of a box.
+* Show a message on a locked box, with the opening date of the box in it.
+* Preview the calendar page on any date from the Boxes tab, as the shop admin. Opening a box in the preview records nothing.
+* Start a new season with "Move every date one year later" in the Boxes tab.
 
 = My Christmas Advent Calendar Pro =
 
@@ -58,7 +62,9 @@ The Pro includes this plugin and keeps the boxes and openings already recorded.
 
 = Your data stays on your site =
 
-My Christmas Advent Calendar calls no third-party service and loads nothing from another server.
+My Christmas Advent Calendar calls no third-party service and loads nothing from another server, with one exception: videos.
+
+A YouTube or Vimeo video you place in a box loads that service's player for the visitor who opens the box. Saving a reward with a video address also makes your site ask that video service for its player, once.
 
 == Installation ==
 
@@ -105,6 +111,18 @@ The e-mail address is not verified by an e-mail: someone can type an address tha
 
 When boxes open by e-mail address: the address, the boxes opened and when, a keyed hash of the IP address (the address itself is not stored), used to limit abuse, and a cookie holding a signed identifier for 60 days. A visitor's openings are linked to the account they later log in to or create. For a logged-in customer, the plugin stores which boxes the account opened and when. Nothing is sent to a third party. The data appears in the WordPress export and erase personal data tools, a suggested text is added to your privacy policy page, and everything is removed when you delete the plugin.
 
+= Can I put a shortcode or a video in a reward? =
+
+Yes. The text reward of a box accepts shortcodes and videos from YouTube (youtube.com and youtube-nocookie.com) and Vimeo, which load that service's player when the customer opens the box. A shortcode that needs scripts loaded with the page may not work in the reward window, and shortcode output that uses forms or scripts is removed from it.
+
+= Can I tell customers when a locked box opens? =
+
+Yes. In the Settings tab, "Message on a locked box" is shown on a box that is still locked, and {date} in it is replaced by the opening date of the box. A new installation starts with "Come back on {date}." A site that updates shows no message until you save the setting.
+
+= How do I start a new season? =
+
+In the Boxes tab, "Move every date one year later" moves the date of every box one year on, so the same calendar serves next December. It deletes every opening after a confirmation: coupons won in a box are then refused at checkout, and the statistics start again.
+
 = Does My Christmas Advent Calendar create coupons? =
 
 No. You create your coupons in WooCommerce, then pick one for each coupon box.
@@ -134,6 +152,14 @@ Deleting the plugin removes its settings, its boxes, its openings and the e-mail
 9. Pro: the Candy cane theme.
 
 == Changelog ==
+
+= 0.6.0 =
+Richer rewards, a message on locked boxes and tools to preview and renew the calendar.
+
+* New: shortcodes and YouTube or Vimeo videos in the reward text of a box. A reward saved before this version keeps its display until you save its box again.
+* New: a "Message on a locked box" setting, where {date} becomes the opening date of the box. A new installation starts with "Come back on {date}."
+* New: a dated preview of the calendar page for the shop admin, from the Boxes tab. Opening a box in the preview records nothing.
+* New: "Move every date one year later" in the Boxes tab, to start a new season. It deletes every opening after a confirmation.
 
 = 0.5.0 =
 The Christmas tradition look comes to this plugin.
@@ -173,6 +199,9 @@ An advent calendar for WooCommerce: dated boxes, one opening per logged-in custo
 * New: clean removal of settings, boxes and openings when the plugin is deleted.
 
 == Upgrade Notice ==
+
+= 0.6.0 =
+Adds videos and shortcodes in rewards, a locked box message, a dated preview and a new-season tool. A reward saved before this version keeps its display until you save its box again, and nothing else changes until you save a setting.
 
 = 0.5.0 =
 Adds the Christmas tradition look. Your calendar keeps its current look; the new one is in the Appearance tab.
