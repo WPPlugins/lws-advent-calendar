@@ -3,6 +3,7 @@ namespace CodeFaeries\AdventCalendar\Ui;
 
 use CodeFaeries\AdventCalendar\Core\BoxState;
 use CodeFaeries\AdventCalendar\Core\Calendar;
+use CodeFaeries\AdventCalendar\Core\Calendars;
 use CodeFaeries\AdventCalendar\Core\Clock;
 use CodeFaeries\AdventCalendar\Core\Opener;
 use CodeFaeries\AdventCalendar\Core\Participants;
@@ -40,19 +41,20 @@ class Ajax
 	{
 		\nocache_headers();
 		Preview::beginOnAjax();
-		\wp_send_json_success($this->stateData(Opener::current()));
+		\wp_send_json_success($this->stateData(Opener::current(), $this->requestedCalendar()));
 	}
 
 	/** Recognises a visitor by an e-mail address, then answers the state of that participant. */
 	public function identify()
 	{
 		$this->limit('identify');
+		$calendarId = $this->requestedCalendar();
 		if (Settings::MODE_EMAIL !== Settings::get()['mode']) {
 			$this->refuse();
 		}
 		$this->checkNonce();
 		if (\is_user_logged_in()) {
-			\wp_send_json_success($this->stateData(Opener::current()));
+			\wp_send_json_success($this->stateData(Opener::current(), $calendarId));
 		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked above
@@ -63,7 +65,7 @@ class Ajax
 		}
 		Opener::remember($participantId);
 
-		\wp_send_json_success($this->stateData(-$participantId));
+		\wp_send_json_success($this->stateData(-$participantId, $calendarId));
 	}
 
 	/** Opens a box once, then returns the refreshed grid; the reward sits in the opened box. */
@@ -85,7 +87,7 @@ class Ajax
 
 		$state = BoxState::of($box->open_date, Clock::now(),\wp_timezone(), \in_array((int) $box->id, Calendar::openedBoxIds($opener), true));
 		if (!BoxState::canOpen($state, Settings::get()['missed']) && BoxState::OPENED !== $state) {
-			$this->cannotOpen($opener);
+			$this->cannotOpen($opener, (int) $box->calendar_id);
 		}
 
 		// A preview records nothing: the box only shows as opened in the grid it answers.
@@ -94,7 +96,7 @@ class Ajax
 			// Refused because another request recorded it first, or because the box moved since it was read.
 			$alreadyOpened = \in_array((int) $box->id, Calendar::openedBoxIds($opener), true);
 			if (!$alreadyOpened) {
-				$this->cannotOpen($opener);
+				$this->cannotOpen($opener, (int) $box->calendar_id);
 			}
 		}
 
@@ -102,7 +104,7 @@ class Ajax
 			'box'        => (int) $box->id,
 			'justOpened' => !$alreadyOpened,
 			'message'    => $alreadyOpened ? \__('You had already opened this box.', 'lws-advent-calendar') : '',
-			'html'       => Shortcode::boxesHtml(Calendar::boxes(), $opener, $preview && !$alreadyOpened ? array((int) $box->id) : array()),
+			'html'       => Shortcode::boxesHtml(Calendar::boxes((int) $box->calendar_id), $opener, $preview && !$alreadyOpened ? array((int) $box->id) : array()),
 		));
 	}
 
@@ -155,18 +157,18 @@ class Ajax
 		\wp_send_json_error($data, 409);
 	}
 
-	private function cannotOpen(int $opener)
+	private function cannotOpen(int $opener, int $calendarId)
 	{
 		\wp_send_json_error(array(
 			'message' => \__('This box cannot be opened today.', 'lws-advent-calendar'),
-			'html'    => Shortcode::boxesHtml(Calendar::boxes(), $opener),
+			'html'    => Shortcode::boxesHtml(Calendar::boxes($calendarId), $opener),
 		), 409);
 	}
 
 	/** @return array{html: string, nonce: string, identified: bool, nextBox: int} */
-	private function stateData(int $opener): array
+	private function stateData(int $opener, int $calendarId): array
 	{
-		$boxes = Calendar::boxes();
+		$boxes = Calendar::boxes($calendarId);
 		return array(
 			'html'       => Shortcode::boxesHtml($boxes, $opener),
 			'nonce'      => \wp_create_nonce(self::NONCE),
@@ -209,13 +211,25 @@ class Ajax
 		}
 	}
 
+	/** @return int the calendar named by the request, calendar 1 when none; the request ends with a 404 when it is not available. */
+	private function requestedCalendar(): int
+	{
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- a read, and the callers that write check the nonce
+		$calendarId = Calendars::requested(isset($_POST['calendar']) ? \absint(\wp_unslash($_POST['calendar'])) : 0);
+		if (!Calendars::isAvailable($calendarId)) {
+			\wp_send_json_error(array('message' => \__('This calendar does not exist.', 'lws-advent-calendar')), 404);
+		}
+		return $calendarId;
+	}
+
 	/** @return object the box named by the request, or the request ends with a 404. */
 	private function requestedBox()
 	{
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked by the caller
 		$boxId = isset($_POST['box']) ? \absint(\wp_unslash($_POST['box'])) : 0;
 		$box = $boxId ? Calendar::box($boxId) : null;
-		if (!$box) {
+		// A box left by a calendar the shop no longer serves answers as if it did not exist.
+		if (!$box || !Calendars::isAvailable((int) $box->calendar_id)) {
 			\wp_send_json_error(array('message' => \__('This box does not exist.', 'lws-advent-calendar')), 404);
 		}
 		return $box;

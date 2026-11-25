@@ -8,6 +8,7 @@ $baseDir = dirname($vendorDir);
 return array(
     'CodeFaeries\\AdventCalendar\\Core\\BoxState' => $baseDir . '/include/Core/BoxState.php',
     'CodeFaeries\\AdventCalendar\\Core\\Calendar' => $baseDir . '/include/Core/Calendar.php',
+    'CodeFaeries\\AdventCalendar\\Core\\Calendars' => $baseDir . '/include/Core/Calendars.php',
     'CodeFaeries\\AdventCalendar\\Core\\Clock' => $baseDir . '/include/Core/Clock.php',
     'CodeFaeries\\AdventCalendar\\Core\\Contrast' => $baseDir . '/include/Core/Contrast.php',
     'CodeFaeries\\AdventCalendar\\Core\\CouponGuard' => $baseDir . '/include/Core/CouponGuard.php',

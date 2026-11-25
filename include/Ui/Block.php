@@ -1,6 +1,8 @@
 <?php
 namespace CodeFaeries\AdventCalendar\Ui;
 
+use CodeFaeries\AdventCalendar\Core\Calendars;
+
 // don't call the file directly
 if (!defined('ABSPATH')) exit();
 
@@ -16,7 +18,7 @@ class Block
 		\wp_register_script(
 			self::SCRIPT,
 			CODEFAERIES_ADVENT_CALENDAR_JS . '/block.js',
-			array('wp-blocks', 'wp-element', 'wp-block-editor', 'wp-i18n'),
+			array('wp-blocks', 'wp-element', 'wp-block-editor', 'wp-components', 'wp-i18n'),
 			CODEFAERIES_ADVENT_CALENDAR_VERSION,
 			true
 		);
@@ -37,14 +39,30 @@ class Block
 			: '';
 		\wp_add_inline_script(
 			self::SCRIPT,
-			'window.codefaeriesAdventCalendarBlock = ' . \wp_json_encode(array('settingsUrl' => $settingsUrl)) . ';',
+			'window.codefaeriesAdventCalendarBlock = ' . \wp_json_encode(array('settingsUrl' => $settingsUrl, 'calendars' => $this->calendarChoices())) . ';',
 			'before'
 		);
 	}
 
-	public function render(): string
+	/** @param array $attributes the block attributes: calendar, the calendar to show, 1 when none. */
+	/** @return array[] id and title of each calendar the shop serves, for the editor's choice. */
+	private function calendarChoices(): array
 	{
+		$choices = array();
+		foreach (Calendars::all() as $calendar) {
+			if (Calendars::isAvailable((int) $calendar->id)) {
+				$choices[] = array('id' => (int) $calendar->id, 'title' => (string) $calendar->title);
+			}
+		}
+		return $choices;
+	}
+
+	/** @param array $attributes the block attributes: calendar, the calendar to show, 1 when none. */
+	public function render($attributes = array()): string
+	{
+		$calendarId = Calendars::requested(isset($attributes['calendar']) ? $attributes['calendar'] : 0);
+		$id = Calendars::DEFAULT_ID === $calendarId ? '' : ' id="' . $calendarId . '"';
 		// Through do_shortcode, so the do_shortcode_tag filters (the Pro's scene) apply as they do to the shortcode.
-		return (string) \do_shortcode('[' . Shortcode::TAG . ']');
+		return (string) \do_shortcode('[' . Shortcode::TAG . $id . ']');
 	}
 }

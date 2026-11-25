@@ -2,6 +2,7 @@
 namespace CodeFaeries\AdventCalendar\Ui;
 
 use CodeFaeries\AdventCalendar\Core\Calendar;
+use CodeFaeries\AdventCalendar\Core\Calendars;
 
 // don't call the file directly
 if (!defined('ABSPATH')) exit();
@@ -26,7 +27,12 @@ class BoxEditor
 	public function save()
 	{
 		$this->checkRequest();
+		$calendarId = $this->postedCalendar();
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- checked by checkRequest()
+		$boxId = isset($_POST['id']) ? \absint(\wp_unslash($_POST['id'])) : 0;
+		if ($boxId) {
+			$this->requireBoxCalendar($boxId);
+		}
 		$box = array(
 			'open_date'   => isset($_POST['open_date']) ? \sanitize_text_field(\wp_unslash($_POST['open_date'])) : '',
 			'label'       => isset($_POST['label']) ? \sanitize_text_field(\wp_unslash($_POST['label'])) : '',
@@ -52,7 +58,9 @@ class BoxEditor
 			}
 		}
 
-		$boxId = Calendar::saveBox(isset($_POST['id']) ? \absint(\wp_unslash($_POST['id'])) : 0, $box);
+		// Last, after the four fields whose formats saveBox lists first; ignored when a box is edited.
+		$box['calendar_id'] = $calendarId;
+		$boxId = Calendar::saveBox($boxId, $box);
 		// phpcs:enable
 		if (!$boxId) {
 			$this->fail(\__('The box could not be saved.', 'lws-advent-calendar'));
@@ -69,23 +77,29 @@ class BoxEditor
 		$this->checkRequest();
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked by checkRequest()
 		$boxId = isset($_POST['id']) ? \absint(\wp_unslash($_POST['id'])) : 0;
-		if (!$boxId || !Calendar::deleteBox($boxId)) {
+		if ($boxId) {
+			$this->requireBoxCalendar($boxId);
+		}
+		$box = $boxId ? Calendar::box($boxId) : null;
+		if (!$box || !Calendar::deleteBox($boxId)) {
 			$this->fail(\__('The box could not be deleted.', 'lws-advent-calendar'));
 		}
+		Calendars::boxesDeleted((int) $box->calendar_id, array($boxId));
 		\wp_send_json_success();
 	}
 
 	public function nextSeason()
 	{
 		$this->checkRequest();
+		$calendarId = $this->postedCalendar();
 		// A replayed request (a lost answer, a second tab) carries the dates its page showed, which moved since.
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked by checkRequest()
 		$fingerprint = isset($_POST['fingerprint']) ? \sanitize_text_field(\wp_unslash($_POST['fingerprint'])) : '';
 		// Two requests sent together: the second one waits, then reads the dates the first one moved.
 		$current = '' !== $fingerprint && Calendar::lockSeason();
 		if ($current) {
-			$current = \hash_equals(Calendar::datesFingerprint(), $fingerprint);
-			$moved = $current ? Calendar::startNextSeason() : 0;
+			$current = \hash_equals(Calendar::datesFingerprint($calendarId), $fingerprint);
+			$moved = $current ? Calendar::startNextSeason($calendarId) : 0;
 			Calendar::unlockSeason();
 		}
 		if (!$current) {
@@ -126,6 +140,31 @@ class BoxEditor
 		\check_ajax_referer(self::NONCE, 'nonce');
 		if (!\current_user_can(Admin::CAPABILITY)) {
 			$this->fail(\__('You are not allowed to change the calendar.', 'lws-advent-calendar'), 403);
+		}
+	}
+
+	/** @return int the calendar the request names (1 when it names none); any other that is not available ends the request in 404. */
+	private function postedCalendar(): int
+	{
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked by checkRequest()
+		$calendarId = Calendars::requested(isset($_POST['calendar']) ? \sanitize_text_field(\wp_unslash($_POST['calendar'])) : 0);
+		$this->requireCalendar($calendarId);
+		return $calendarId;
+	}
+
+	/** Ends the request in 404 when the box exists and its calendar is not available; a missing box is left to the caller. */
+	private function requireBoxCalendar(int $boxId)
+	{
+		$box = Calendar::box($boxId);
+		if ($box) {
+			$this->requireCalendar((int) $box->calendar_id);
+		}
+	}
+
+	private function requireCalendar(int $calendarId)
+	{
+		if (!Calendars::isAvailable($calendarId)) {
+			$this->fail(\__('This calendar does not exist.', 'lws-advent-calendar'), 404);
 		}
 	}
 

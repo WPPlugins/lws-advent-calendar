@@ -36,6 +36,7 @@
 	function post(action, data) {
 		data.append('action', action);
 		data.append('nonce', root.dataset.nonce);
+		data.append('calendar', root.dataset.calendar);
 		return fetch(root.dataset.ajaxUrl, { method: 'POST', credentials: 'same-origin', body: data })
 			.then(function (response) {
 				return response.json();

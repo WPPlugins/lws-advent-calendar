@@ -11,19 +11,33 @@ class Calendar
 	const SEASON_NOT_STARTED = -1;
 	const SEASON_NOT_RESTORED = -2;
 
-	/** @return object[] boxes ordered by opening date, each with id, open_date, label, reward_type, reward_content. */
-	public static function boxes(): array
+	/** @return object[] boxes of one calendar ordered by opening date, each with id, calendar_id, open_date, label, reward_type, reward_content. */
+	public static function boxes(int $calendarId = Calendars::DEFAULT_ID): array
 	{
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return $wpdb->get_results("SELECT id, open_date, label, reward_type, reward_content FROM {$wpdb->codefaeriesAdventCalendarBoxes} ORDER BY open_date, id");
+		return $wpdb->get_results($wpdb->prepare("SELECT id, calendar_id, open_date, label, reward_type, reward_content FROM {$wpdb->codefaeriesAdventCalendarBoxes} WHERE calendar_id = %d ORDER BY open_date, id", $calendarId));
 	}
 
-	/** @return string a hash of every box id and date: the season tool acts only on the dates its page showed. */
-	public static function datesFingerprint(): string
+	/** @return int[] ids of the boxes of one calendar. */
+	public static function boxIds(int $calendarId): array
+	{
+		return \array_map('intval', \wp_list_pluck(self::boxes($calendarId), 'id'));
+	}
+
+	/** @return int[] ids of every box of every calendar. */
+	public static function allBoxIds(): array
+	{
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return \array_map('intval', $wpdb->get_col("SELECT id FROM {$wpdb->codefaeriesAdventCalendarBoxes} ORDER BY id"));
+	}
+
+	/** @return string a hash of every box id and date of one calendar: the season tool acts only on the dates its page showed. */
+	public static function datesFingerprint(int $calendarId = Calendars::DEFAULT_ID): string
 	{
 		$dates = array();
-		foreach (self::boxes() as $box) {
+		foreach (self::boxes($calendarId) as $box) {
 			$dates[] = (int) $box->id . ':' . $box->open_date;
 		}
 		return \md5(\implode(',', $dates));
@@ -65,7 +79,7 @@ class Calendar
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		return $wpdb->get_row($wpdb->prepare(
-			"SELECT id, open_date, label, reward_type, reward_content FROM {$wpdb->codefaeriesAdventCalendarBoxes} WHERE id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			"SELECT id, calendar_id, open_date, label, reward_type, reward_content FROM {$wpdb->codefaeriesAdventCalendarBoxes} WHERE id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$boxId
 		));
 	}
@@ -110,13 +124,15 @@ class Calendar
 	}
 
 	/** Inserts the box when $boxId is 0, updates it otherwise.
-	 *  @param array $box open_date, label, reward_type, reward_content
+	 *  @param array $box open_date, label, reward_type, reward_content; calendar_id on insert only (default 1), a box never changes calendar.
 	 *  @return int the box id, 0 on failure. */
 	public static function saveBox(int $boxId, array $box): int
 	{
 		global $wpdb;
 		$formats = array('%s', '%s', '%s', '%s');
 		if (!$boxId) {
+			$box['calendar_id'] = isset($box['calendar_id']) && (int) $box['calendar_id'] > 0 ? (int) $box['calendar_id'] : Calendars::DEFAULT_ID;
+			$formats[] = '%d';
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			return $wpdb->insert($wpdb->codefaeriesAdventCalendarBoxes, $box, $formats) ? (int) $wpdb->insert_id : 0;
 		}
@@ -125,6 +141,7 @@ class Calendar
 		if (!$previous) {
 			return 0;
 		}
+		unset($box['calendar_id']);
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		if (false === $wpdb->update($wpdb->codefaeriesAdventCalendarBoxes, $box, array('id' => $boxId), $formats, array('%d'))) {
 			return 0;
@@ -148,28 +165,38 @@ class Calendar
 		return (bool) $deleted;
 	}
 
-	/** Moves every box one year later, then deletes every opening: coupons won so far are refused at checkout.
+	/** Moves every box of one calendar one year later, then deletes the openings of those boxes: coupons won so far are refused at checkout.
 	 *  When a box or the deletion fails, the dates already moved are put back, nothing is fired.
 	 *  @return int the number of boxes moved, SEASON_NOT_STARTED when nothing was changed, SEASON_NOT_RESTORED
 	 *              when the season could not start and some dates already moved could not be put back. */
-	public static function startNextSeason(): int
+	public static function startNextSeason(int $calendarId = Calendars::DEFAULT_ID): int
 	{
 		global $wpdb;
 		$original = array();
-		foreach (self::boxes() as $box) {
-			if (!self::setBoxDate((int) $box->id, YearShift::date($box->open_date))) {
+		foreach (self::boxes($calendarId) as $box) {
+			$shifted = YearShift::date($box->open_date);
+			/**
+			 * Filters the date a box moves to at a new season, Easter moving from one year to the next.
+			 *
+			 * @param string $shifted The same day one year later.
+			 * @param string $oldYmd The current date of the box.
+			 * @param int $calendarId The calendar starting its season.
+			 */
+			$filtered = \apply_filters('codefaeries_advent_calendar_next_season_date', $shifted, $box->open_date, $calendarId);
+			$next = PreviewDate::parse($filtered);
+			if (!self::setBoxDate((int) $box->id, '' !== $next ? $next : $shifted)) {
 				return self::restoreBoxDates($original) ? self::SEASON_NOT_STARTED : self::SEASON_NOT_RESTORED;
 			}
 			$original[(int) $box->id] = $box->open_date;
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		if (false === $wpdb->query("DELETE FROM {$wpdb->codefaeriesAdventCalendarOpenings}")) {
+		if (false === $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->codefaeriesAdventCalendarOpenings} WHERE box_id IN (SELECT id FROM {$wpdb->codefaeriesAdventCalendarBoxes} WHERE calendar_id = %d)", $calendarId))) {
 			return self::restoreBoxDates($original) ? self::SEASON_NOT_STARTED : self::SEASON_NOT_RESTORED;
 		}
 		// The season has started whatever a listener does: its failure must not make the caller report the opposite.
 		try {
-			/** Fires once, after every box moved one year later and every opening was deleted. */
-			\do_action('codefaeries_advent_calendar_season_reset');
+			/** Fires once, after every box of the calendar moved one year later and its openings were deleted. */
+			\do_action('codefaeries_advent_calendar_season_reset', $calendarId);
 		} catch (\Throwable $e) {
 			if (\function_exists('wc_get_logger')) {
 				\wc_get_logger()->error('A codefaeries_advent_calendar_season_reset listener failed: ' . $e->getMessage(), array('source' => 'lws-advent-calendar'));
@@ -200,6 +227,13 @@ class Calendar
 	public static function isDemoBox(int $boxId): bool
 	{
 		return \in_array($boxId, \array_map('intval', (array) \get_option('codefaeries_advent_calendar_demo_boxes', array())), true);
+	}
+
+	/** Marks boxes as still holding the demo reward written with them. */
+	public static function flagDemoBoxes(array $boxIds): void
+	{
+		$demo = \array_map('intval', (array) \get_option('codefaeries_advent_calendar_demo_boxes', array()));
+		\update_option('codefaeries_advent_calendar_demo_boxes', \array_values(\array_unique(\array_merge($demo, \array_filter(\array_map('intval', $boxIds))))), false);
 	}
 
 	/** At the update from a version before 0.6.0: the boxes of that time keep the reward display they had. */

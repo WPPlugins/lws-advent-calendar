@@ -2,6 +2,7 @@
 namespace CodeFaeries\AdventCalendar\Ui;
 
 use CodeFaeries\AdventCalendar\Core\Calendar;
+use CodeFaeries\AdventCalendar\Core\Calendars;
 use CodeFaeries\AdventCalendar\Core\Clock;
 
 // don't call the file directly
@@ -70,6 +71,14 @@ class Admin
 		));
 	}
 
+	/** @return int the calendar the page shows: the one the request names when it is available, calendar 1 otherwise. */
+	public static function calendarId(): int
+	{
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only, the box endpoints check their own request
+		$id = Calendars::requested(isset($_GET['calendar']) ? \sanitize_text_field(\wp_unslash($_GET['calendar'])) : 0);
+		return Calendars::isAvailable($id) ? $id : Calendars::DEFAULT_ID;
+	}
+
 	public function page()
 	{
 		$tabs = $this->tabs();
@@ -81,11 +90,22 @@ class Admin
 
 		echo '<div class="wrap lws-advent-calendar-admin">';
 		echo '<h1>' . \esc_html__('My Christmas Advent Calendar', 'lws-advent-calendar') . '</h1>';
+		$calendarId = self::calendarId();
+		/**
+		 * Fires after the page title, so that the Pro can add its calendar picker.
+		 *
+		 * @param int $calendarId The calendar the page shows.
+		 */
+		\do_action('codefaeries_advent_calendar_admin_header', $calendarId);
 		echo '<nav class="nav-tab-wrapper" aria-label="' . \esc_attr__('My Christmas Advent Calendar settings', 'lws-advent-calendar') . '">';
 		foreach ($tabs as $id => $tab) {
+			$query = array('page' => CODEFAERIES_ADVENT_CALENDAR_PAGE, 'tab' => $id);
+			if (Calendars::DEFAULT_ID !== $calendarId) {
+				$query['calendar'] = $calendarId;
+			}
 			\printf(
 				'<a href="%s" class="nav-tab%s"%s>%s</a>',
-				\esc_url(\add_query_arg(array('page' => CODEFAERIES_ADVENT_CALENDAR_PAGE, 'tab' => $id), \admin_url('admin.php'))),
+				\esc_url(\add_query_arg($query, \admin_url('admin.php'))),
 				$id === $current ? ' nav-tab-active' : '',
 				$id === $current ? ' aria-current="page"' : '',
 				\esc_html($tab['title'])
@@ -100,10 +120,12 @@ class Admin
 
 	public function boxesTab()
 	{
-		echo '<div class="notice notice-info inline"><p>' . $this->pageText() . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by pageText()
+		$calendarId = self::calendarId();
+		echo '<div class="notice notice-info inline"><p>' . $this->pageText($calendarId) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by pageText()
 
 		\printf(
-			'<div class="lws-advent-calendar-boxes" data-ajax-url="%s" data-nonce="%s" data-confirm="%s" data-error="%s" data-add-title="%s" data-edit-title="%s" data-search="%s" data-season-confirm="%s">',
+			'<div class="lws-advent-calendar-boxes" data-calendar="%d" data-ajax-url="%s" data-nonce="%s" data-confirm="%s" data-error="%s" data-add-title="%s" data-edit-title="%s" data-search="%s" data-season-confirm="%s">',
+			\absint($calendarId),
 			\esc_url(\admin_url('admin-ajax.php')),
 			\esc_attr(\wp_create_nonce(BoxEditor::NONCE)),
 			\esc_attr__('Delete this box? Its openings are deleted with it.', 'lws-advent-calendar'),
@@ -111,15 +133,16 @@ class Admin
 			\esc_attr__('Add a box', 'lws-advent-calendar'),
 			\esc_attr__('Edit box', 'lws-advent-calendar'),
 			\esc_attr__('Search a coupon by its code', 'lws-advent-calendar'),
-			\esc_attr__('Start a new season? Every box moves one year later and every opening is deleted: coupons won so far will be refused at checkout, and statistics and streaks start again.', 'lws-advent-calendar')
+			\esc_attr__('Start a new season? Every box moves one year later and every opening of this calendar is deleted: coupons won so far will be refused at checkout, and statistics and streaks start again.', 'lws-advent-calendar')
 		);
 
 		echo '<div class="lws-advent-calendar-boxes__head"><div>';
 		echo '<h2>' . \esc_html__('Boxes', 'lws-advent-calendar') . '</h2>';
 		echo '<p>' . \esc_html__('Each customer can open each box once, on its opening date, and gets its reward. Add or delete boxes to change their number.', 'lws-advent-calendar') . '</p>';
 		echo '</div><div class="lws-advent-calendar-boxes__tools">';
-		$this->previewControl(Calendar::boxes());
-		echo '<button type="button" class="button lws-advent-calendar-boxes__season" data-fingerprint="' . \esc_attr(Calendar::datesFingerprint()) . '">' . \esc_html__('Move every date one year later', 'lws-advent-calendar') . '</button> ';
+		$boxes = Calendar::boxes($calendarId);
+		$this->previewControl($boxes, $calendarId);
+		echo '<button type="button" class="button lws-advent-calendar-boxes__season" data-fingerprint="' . \esc_attr(Calendar::datesFingerprint($calendarId)) . '">' . \esc_html__('Move every date one year later', 'lws-advent-calendar') . '</button> ';
 		echo '<button type="button" class="button lws-advent-calendar-boxes__add">' . \esc_html__('Add a box', 'lws-advent-calendar') . '</button></div></div>';
 
 		echo '<table class="wp-list-table widefat fixed striped table-view-list lws-advent-calendar-boxes__table"><thead><tr>';
@@ -128,7 +151,6 @@ class Admin
 			echo '<th scope="col">' . \esc_html($column) . '</th>';
 		}
 		echo '</tr></thead><tbody>';
-		$boxes = Calendar::boxes();
 		foreach ($boxes as $box) {
 			$this->boxRow($box);
 		}
@@ -145,9 +167,9 @@ class Admin
 	 * @return string where the calendar page can be seen by the admin: its address when published, its
 	 *                preview link when a draft, '' when there is no page or it is in the trash.
 	 */
-	public function previewBaseUrl(): string
+	public function previewBaseUrl(int $calendarId = Calendars::DEFAULT_ID): string
 	{
-		$pageId = (int) \get_option('codefaeries_advent_calendar_page_id', 0);
+		$pageId = Calendars::pageId($calendarId);
 		$page = $pageId ? \get_post($pageId) : null;
 		if (!$page || 'trash' === $page->post_status) {
 			return '';
@@ -159,9 +181,9 @@ class Admin
 	}
 
 	/** Prints the date field and the link that shows the calendar page on that day; the advice when there is no page. */
-	private function previewControl(array $boxes)
+	private function previewControl(array $boxes, int $calendarId)
 	{
-		$base = $this->previewBaseUrl();
+		$base = $this->previewBaseUrl($calendarId);
 		if ('' === $base) {
 			return;
 		}
@@ -300,6 +322,7 @@ class Admin
 			\__('Colour, background image and text of each box, for each state.', 'lws-advent-calendar'),
 			\__('Boxes shown in shuffled order, fixed once shuffled.', 'lws-advent-calendar'),
 			\__('More opening effects.', 'lws-advent-calendar'),
+			\__('Several calendars prepared in advance, with New Year, Valentine\'s Day, Easter and Halloween templates.', 'lws-advent-calendar'),
 		);
 
 		echo '<div class="card"><h2 class="title">' . \esc_html__('What My Christmas Advent Calendar Pro adds', 'lws-advent-calendar') . '</h2>';
@@ -312,18 +335,18 @@ class Admin
 	}
 
 	/** @return string escaped HTML */
-	private function pageText(): string
+	private function pageText(int $calendarId): string
 	{
-		$pageId = (int) \get_option('codefaeries_advent_calendar_page_id', 0);
+		$pageId = Calendars::pageId($calendarId);
 		$page = $pageId ? \get_post($pageId) : null;
-		$shortcode = '<code>[' . Shortcode::TAG . ']</code>';
+		$shortcode = '<code>[' . Shortcode::TAG . (Calendars::DEFAULT_ID === $calendarId ? '' : ' id="' . $calendarId . '"') . ']</code>';
 
 		if ($page && 'trash' !== $page->post_status) {
 			return \sprintf(
 				/* translators: 1: page title, 2: page status, 3: shortcode */
 				\esc_html__('The calendar is shown on the page %1$s (%2$s). You can also place the shortcode %3$s on any page.', 'lws-advent-calendar'),
 				\sprintf('<a href="%s">%s</a>', \esc_url(\get_edit_post_link($pageId)), \esc_html(\get_the_title($page))),
-				\esc_html(\get_post_status_object($page->post_status)->label),
+				\esc_html(self::statusLabel($page->post_status)),
 				$shortcode
 			);
 		}
@@ -332,5 +355,12 @@ class Admin
 			\esc_html__('Place the shortcode %s on a page to show the calendar.', 'lws-advent-calendar'),
 			$shortcode
 		);
+	}
+
+	/** @return string the label of a post status, or its slug when no plugin registers it any more. */
+	public static function statusLabel(string $status): string
+	{
+		$object = \get_post_status_object($status);
+		return $object ? (string) $object->label : $status;
 	}
 }

@@ -123,10 +123,10 @@ class Privacy
 	private static function openingItems(string $column, int $id, string $groupId, string $groupLabel, string $slug): array
 	{
 		global $wpdb;
-		$extra = 'participant_id' === $column ? ' AND user_id = 0' : '';
+		$extra = \esc_sql('participant_id' === $column ? ' AND user_id = 0' : '');
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$rows = $wpdb->get_results($wpdb->prepare(
-			"SELECT o.id, o.opened_at, b.label FROM {$wpdb->codefaeriesAdventCalendarOpenings} o LEFT JOIN {$wpdb->codefaeriesAdventCalendarBoxes} b ON b.id = o.box_id WHERE o.{$column} = %d{$extra} ORDER BY o.opened_at, o.id", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			"SELECT o.id, o.opened_at, b.label FROM {$wpdb->codefaeriesAdventCalendarOpenings} o LEFT JOIN {$wpdb->codefaeriesAdventCalendarBoxes} b ON b.id = o.box_id WHERE o." . \esc_sql($column) . " = %d{$extra} ORDER BY o.opened_at, o.id", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$id
 		));
 		$items = array();

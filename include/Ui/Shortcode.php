@@ -3,6 +3,7 @@ namespace CodeFaeries\AdventCalendar\Ui;
 
 use CodeFaeries\AdventCalendar\Core\BoxState;
 use CodeFaeries\AdventCalendar\Core\Calendar;
+use CodeFaeries\AdventCalendar\Core\Calendars;
 use CodeFaeries\AdventCalendar\Core\Clock;
 use CodeFaeries\AdventCalendar\Core\Settings;
 
@@ -24,9 +25,22 @@ class Shortcode
 		\wp_register_script('codefaeries-advent-calendar', CODEFAERIES_ADVENT_CALENDAR_JS . '/advent-calendar.js', array(), CODEFAERIES_ADVENT_CALENDAR_VERSION, true);
 	}
 
+	/** @param mixed $atts the shortcode attributes.
+	 *  @return int the calendar the id attribute names, 1 when none. */
+	public static function calendarIdOf($atts): int
+	{
+		$atts = \shortcode_atts(array('id' => 0), (array) $atts, self::TAG);
+		return Calendars::requested($atts['id']);
+	}
+
 	public function render($atts = array())
 	{
-		$boxes = Calendar::boxes();
+		$calendarId = self::calendarIdOf($atts);
+		// A calendar the shop does not serve (the Pro is off, or the calendar is gone) shows nothing.
+		if (!Calendars::isAvailable($calendarId)) {
+			return '';
+		}
+		$boxes = Calendar::boxes($calendarId);
 		if (!$boxes) {
 			return '';
 		}
@@ -41,7 +55,8 @@ class Shortcode
 		if ($userId || $emailMode) {
 			\wp_enqueue_script('codefaeries-advent-calendar');
 			$html = \sprintf(
-				'<div class="lws-advent-calendar" data-ajax-url="%s"%s data-error="%s" data-copied="%s" data-next-hours="%s" data-next-minutes="%s" data-next-date="%s" data-timezone="%s"%s%s>',
+				'<div class="lws-advent-calendar" data-calendar="%d" data-ajax-url="%s"%s data-error="%s" data-copied="%s" data-next-hours="%s" data-next-minutes="%s" data-next-date="%s" data-timezone="%s"%s%s>',
+				$calendarId,
 				\esc_url(\admin_url('admin-ajax.php')),
 				$userId ? ' data-nonce="' . \esc_attr(\wp_create_nonce(Ajax::NONCE)) . '"' : '',
 				\esc_attr__('Something went wrong, please try again.', 'lws-advent-calendar'),

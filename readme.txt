@@ -4,7 +4,7 @@ Tags: advent calendar, woocommerce, christmas, christmas calendar, calendrier de
 Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,6 +56,7 @@ This plugin is complete on its own. [My Christmas Advent Calendar Pro](https://p
 * A live preview of the calendar on any day of December before you apply a change.
 * A door text, a door color, a text color and an image for each box.
 * Boxes of varied sizes, in date order or shuffled.
+* Several calendars, prepared in advance, from New Year, Valentine's Day, Easter and Halloween templates, with statistics for each.
 * With WooRewards, Virtual Wallet and VIP Memberships: points, wallet credit or a membership given by a box.
 
 The Pro includes this plugin and keeps the boxes and openings already recorded.
@@ -153,6 +154,12 @@ Deleting the plugin removes its settings, its boxes, its openings and the e-mail
 
 == Changelog ==
 
+= 0.7.0 =
+The boxes are stored by calendar, ready for several calendars.
+
+* Improved: the boxes are now stored by calendar, ready for the several calendars of My Christmas Advent Calendar Pro. Your calendar, its openings and its coupons are kept as they are.
+* New: the block can show another calendar when My Christmas Advent Calendar Pro is active.
+
 = 0.6.0 =
 Richer rewards, a message on locked boxes and tools to preview and renew the calendar.
 
@@ -199,6 +206,9 @@ An advent calendar for WooCommerce: dated boxes, one opening per logged-in custo
 * New: clean removal of settings, boxes and openings when the plugin is deleted.
 
 == Upgrade Notice ==
+
+= 0.7.0 =
+Prepares several calendars for My Christmas Advent Calendar Pro. The update adds a table and a column, nothing else changes.
 
 = 0.6.0 =
 Adds videos and shortcodes in rewards, a locked box message, a dated preview and a new-season tool. A reward saved before this version keeps its display until you save its box again, and nothing else changes until you save a setting.

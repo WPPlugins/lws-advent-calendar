@@ -2,6 +2,7 @@
 namespace CodeFaeries\AdventCalendar;
 
 use CodeFaeries\AdventCalendar\Core\Calendar;
+use CodeFaeries\AdventCalendar\Core\Calendars;
 use CodeFaeries\AdventCalendar\Core\Look;
 use CodeFaeries\AdventCalendar\Core\Settings;
 
@@ -24,12 +25,12 @@ class Updater
 		}
 		self::updateDatabaseTables();
 		// A failed key change leaves the old version stored, so the next request tries again.
-		if (3 !== self::openingsKeyColumnCount()) {
+		if (3 !== self::openingsKeyColumnCount() || !self::boxesHaveCalendarColumn() || !self::boxesHaveCalendarIndex() || !Calendars::ensureDefault()) {
 			return;
 		}
 		if ('0' === $oldVersion) {
 			self::addDefaultBoxes();
-			self::addDraftPage();
+			Calendars::addDraftPage(Calendars::DEFAULT_ID);
 			// A new shop opens by e-mail; an update keeps no option, so an existing shop stays in login mode.
 			\add_option(Settings::OPTION, array('mode' => Settings::MODE_EMAIL, 'missed' => Settings::MISSED_LOCKED, 'locked_message' => \__('Come back on {date}.', 'lws-advent-calendar')));
 			// Only a new install gets the Tradition look; an update keeps no option and so keeps the style of its site.
@@ -52,6 +53,26 @@ class Updater
 		return \count((array) $columns);
 	}
 
+	private static function boxesHaveCalendarColumn(): bool
+	{
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors(true);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$column = $wpdb->get_var("SHOW COLUMNS FROM {$wpdb->codefaeriesAdventCalendarBoxes} LIKE 'calendar_id'");
+		$wpdb->suppress_errors($suppress);
+		return (bool) $column;
+	}
+
+	private static function boxesHaveCalendarIndex(): bool
+	{
+		global $wpdb;
+		$suppress = $wpdb->suppress_errors(true);
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$index = $wpdb->get_results("SHOW INDEX FROM {$wpdb->codefaeriesAdventCalendarBoxes} WHERE Key_name = 'calendar_date'");
+		$wpdb->suppress_errors($suppress);
+		return !empty($index);
+	}
+
 	private static function updateDatabaseTables()
 	{
 		global $wpdb;
@@ -64,8 +85,19 @@ class Updater
 			reward_type varchar(32) NOT NULL DEFAULT 'text',
 			reward_content text NOT NULL,
 			appearance longtext NULL,
+			calendar_id bigint(20) unsigned NOT NULL DEFAULT 1,
 			PRIMARY KEY  (id),
-			KEY open_date (open_date)
+			KEY open_date (open_date),
+			KEY calendar_date (calendar_id,open_date)
+		) $charsetCollate;";
+
+		$sqlCalendars = "CREATE TABLE {$wpdb->codefaeriesAdventCalendarCalendars} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			title varchar(190) NOT NULL DEFAULT '',
+			template varchar(32) NOT NULL DEFAULT '',
+			page_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id)
 		) $charsetCollate;";
 
 		$sqlOpenings = "CREATE TABLE {$wpdb->codefaeriesAdventCalendarOpenings} (
@@ -95,6 +127,7 @@ class Updater
 		\dbDelta($sqlBoxes);
 		\dbDelta($sqlOpenings);
 		\dbDelta($sqlParticipants);
+		\dbDelta($sqlCalendars);
 	}
 
 	/** A 0.3.1 openings table has the two-column key user_box: dbDelta does not change a key in place, so
@@ -116,9 +149,7 @@ class Updater
 				ADD COLUMN participant_id bigint(20) unsigned NOT NULL DEFAULT 0 AFTER user_id");
 		}
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$wpdb->query("ALTER TABLE {$wpdb->codefaeriesAdventCalendarOpenings}
-			DROP KEY user_box,
-			ADD UNIQUE KEY user_box (user_id,participant_id,box_id)");
+		$wpdb->query("ALTER TABLE {$wpdb->codefaeriesAdventCalendarOpenings} DROP KEY user_box, ADD UNIQUE KEY user_box (user_id,participant_id,box_id)");
 		$wpdb->suppress_errors($suppress);
 	}
 
@@ -145,40 +176,30 @@ class Updater
 		\update_option('codefaeries_advent_calendar_demo_boxes', \array_values(\array_filter($demo)), false);
 	}
 
-	/** A draft page holding the shortcode, for the merchant to review and publish. */
-	private static function addDraftPage()
-	{
-		$pageId = (int) \get_option('codefaeries_advent_calendar_page_id', 0);
-		if ($pageId && \get_post($pageId)) {
-			return;
-		}
-
-		$pageId = \wp_insert_post(array(
-			'post_type'    => 'page',
-			'post_status'  => 'draft',
-			'post_title'   => \__('Advent Calendar', 'lws-advent-calendar'),
-			'post_content' => self::PAGE_CONTENT,
-		));
-		if ($pageId && !\is_wp_error($pageId)) {
-			\update_option('codefaeries_advent_calendar_page_id', $pageId);
-		}
-	}
-
-	/** Removes options and tables, and the draft page unless the merchant published or edited it. */
+	/** Removes options and tables, and the draft page of each calendar unless the merchant published or edited it. */
 	public static function uninstall()
 	{
-		$pageId = (int) \get_option('codefaeries_advent_calendar_page_id', 0);
-		$page = $pageId ? \get_post($pageId) : null;
-		if ($page && 'draft' === $page->post_status && self::PAGE_CONTENT === $page->post_content) {
-			\wp_delete_post($pageId, true);
+		global $wpdb;
+		$pages = array(Calendars::DEFAULT_ID => (int) \get_option('codefaeries_advent_calendar_page_id', 0));
+		$suppress = $wpdb->suppress_errors(true);
+		foreach (Calendars::all() as $calendar) {
+			if ((int) $calendar->page_id) {
+				$pages[(int) $calendar->id] = (int) $calendar->page_id;
+			}
+		}
+		$wpdb->suppress_errors($suppress);
+		foreach ($pages as $calendarId => $pageId) {
+			$page = $pageId ? \get_post($pageId) : null;
+			if ($page && 'draft' === $page->post_status && Calendars::pageContent($calendarId) === $page->post_content) {
+				\wp_delete_post($pageId, true);
+			}
 		}
 
 		foreach (self::OPTIONS as $option) {
 			\delete_option($option);
 		}
 
-		global $wpdb;
-		foreach (array('codefaeries_advent_calendar_boxes', 'codefaeries_advent_calendar_openings', 'codefaeries_advent_calendar_participants') as $table) {
+		foreach (array('codefaeries_advent_calendar_boxes', 'codefaeries_advent_calendar_openings', 'codefaeries_advent_calendar_participants', 'codefaeries_advent_calendar_calendars') as $table) {
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 			$wpdb->query("DROP TABLE IF EXISTS {$wpdb->prefix}{$table}");
 		}

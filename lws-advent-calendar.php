@@ -5,7 +5,7 @@
  * Plugin URI: https://plugins.longwatchstudio.com/
  * Author: Long Watch Studio
  * Author URI: https://longwatchstudio.com
- * Version: 0.6.0
+ * Version: 0.7.0
  * Requires at least: 7.0
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
@@ -91,6 +91,7 @@ final class CodeFaeries_AdventCalendar
 		$wpdb->codefaeriesAdventCalendarBoxes    = $wpdb->prefix . 'codefaeries_advent_calendar_boxes';
 		$wpdb->codefaeriesAdventCalendarOpenings = $wpdb->prefix . 'codefaeries_advent_calendar_openings';
 		$wpdb->codefaeriesAdventCalendarParticipants = $wpdb->prefix . 'codefaeries_advent_calendar_participants';
+		$wpdb->codefaeriesAdventCalendarCalendars = $wpdb->prefix . 'codefaeries_advent_calendar_calendars';
 	}
 }
 

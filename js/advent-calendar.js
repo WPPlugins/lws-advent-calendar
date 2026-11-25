@@ -169,6 +169,7 @@
 	function post(root, action, fields) {
 		var body = new FormData();
 		body.append('action', action);
+		body.append('calendar', root.dataset.calendar || '1');
 		if (root.dataset.nonce) {
 			body.append('nonce', root.dataset.nonce);
 		}

@@ -23,6 +23,7 @@ class ComposerStaticInit0fa979c2d14c89ff5bc4b82ce4e15615
     public static $classMap = array (
         'CodeFaeries\\AdventCalendar\\Core\\BoxState' => __DIR__ . '/../..' . '/include/Core/BoxState.php',
         'CodeFaeries\\AdventCalendar\\Core\\Calendar' => __DIR__ . '/../..' . '/include/Core/Calendar.php',
+        'CodeFaeries\\AdventCalendar\\Core\\Calendars' => __DIR__ . '/../..' . '/include/Core/Calendars.php',
         'CodeFaeries\\AdventCalendar\\Core\\Clock' => __DIR__ . '/../..' . '/include/Core/Clock.php',
         'CodeFaeries\\AdventCalendar\\Core\\Contrast' => __DIR__ . '/../..' . '/include/Core/Contrast.php',
         'CodeFaeries\\AdventCalendar\\Core\\CouponGuard' => __DIR__ . '/../..' . '/include/Core/CouponGuard.php',

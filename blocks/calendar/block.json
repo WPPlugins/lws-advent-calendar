@@ -11,5 +11,11 @@
 		"multiple": false,
 		"html": false
 	},
+	"attributes": {
+		"calendar": {
+			"type": "number",
+			"default": 1
+		}
+	},
 	"editorScript": "codefaeries-advent-calendar-block"
 }
