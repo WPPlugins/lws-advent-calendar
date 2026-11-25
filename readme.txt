@@ -4,7 +4,7 @@ Tags: advent calendar, woocommerce, christmas, christmas calendar, calendrier de
 Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.7.0
+Stable tag: 0.8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -34,7 +34,7 @@ A Christmas calendar gives your customers a reason to come back to your shop eve
 * 24 boxes dated December 1 to 24 are created on activation, each with a demo reward flagged until you replace it.
 * A draft page holding the shortcode is created for you to review and publish.
 * Set the opening date, label and reward of each box, and add or delete boxes.
-* Reward a box with a text, or with a WooCommerce coupon you pick from your published coupons. Amount, validity and usage limits stay set in WooCommerce.
+* Reward a box with a text, or with a WooCommerce coupon you pick from your published coupons or create from the box, with its discount, end date and code. Other limits stay set in WooCommerce.
 * A coupon won in a box is refused to customers who did not open that box. A visitor who won it can use it at checkout without an account, on the same browser, or after entering the same address on the calendar again.
 * Choose who can open boxes in the Settings tab: customers who are logged in, or visitors who give an e-mail address. The e-mail address is not verified.
 * Choose what happens to a box nobody opened on its day: closed for good, or still openable later.
@@ -126,7 +126,7 @@ In the Boxes tab, "Move every date one year later" moves the date of every box o
 
 = Does My Christmas Advent Calendar create coupons? =
 
-No. You create your coupons in WooCommerce, then pick one for each coupon box.
+Yes, from a box: choose "New coupon", then set its discount (a percentage or a fixed amount off the cart), its end date and its code. The coupon can be used once per customer. You can also create it in WooCommerce and pick it for the box.
 
 = Can a coupon from the calendar be shared? =
 
@@ -153,6 +153,11 @@ Deleting the plugin removes its settings, its boxes, its openings and the e-mail
 9. Pro: the Candy cane theme.
 
 == Changelog ==
+
+= 0.8.0 =
+Create the coupon of a box without leaving the calendar.
+
+* New: create the coupon of a box from its settings, with its discount, end date and code, without leaving the calendar.
 
 = 0.7.0 =
 The boxes are stored by calendar, ready for several calendars.
@@ -206,6 +211,9 @@ An advent calendar for WooCommerce: dated boxes, one opening per logged-in custo
 * New: clean removal of settings, boxes and openings when the plugin is deleted.
 
 == Upgrade Notice ==
+
+= 0.8.0 =
+Adds the creation of a box's coupon from its settings, with its discount, end date and code. Nothing else changes.
 
 = 0.7.0 =
 Prepares several calendars for My Christmas Advent Calendar Pro. The update adds a table and a column, nothing else changes.

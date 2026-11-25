@@ -124,7 +124,7 @@ class Admin
 		echo '<div class="notice notice-info inline"><p>' . $this->pageText($calendarId) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by pageText()
 
 		\printf(
-			'<div class="lws-advent-calendar-boxes" data-calendar="%d" data-ajax-url="%s" data-nonce="%s" data-confirm="%s" data-error="%s" data-add-title="%s" data-edit-title="%s" data-search="%s" data-season-confirm="%s">',
+			'<div class="lws-advent-calendar-boxes" data-calendar="%d" data-ajax-url="%s" data-nonce="%s" data-confirm="%s" data-error="%s" data-add-title="%s" data-edit-title="%s" data-search="%s" data-season-confirm="%s" data-coupon-edit="%s">',
 			\absint($calendarId),
 			\esc_url(\admin_url('admin-ajax.php')),
 			\esc_attr(\wp_create_nonce(BoxEditor::NONCE)),
@@ -133,7 +133,8 @@ class Admin
 			\esc_attr__('Add a box', 'lws-advent-calendar'),
 			\esc_attr__('Edit box', 'lws-advent-calendar'),
 			\esc_attr__('Search a coupon by its code', 'lws-advent-calendar'),
-			\esc_attr__('Start a new season? Every box moves one year later and every opening of this calendar is deleted: coupons won so far will be refused at checkout, and statistics and streaks start again.', 'lws-advent-calendar')
+			\esc_attr__('Start a new season? Every box moves one year later and every opening of this calendar is deleted: coupons won so far will be refused at checkout, and statistics and streaks start again.', 'lws-advent-calendar'),
+			\esc_url(\admin_url('post.php'))
 		);
 
 		echo '<div class="lws-advent-calendar-boxes__head"><div>';
@@ -285,6 +286,7 @@ class Admin
 					<fieldset>
 						<legend class="screen-reader-text"><?php \esc_html_e('Reward', 'lws-advent-calendar'); ?></legend>
 						<label><input type="radio" name="reward_type" value="text" checked> <?php \esc_html_e('Text', 'lws-advent-calendar'); ?></label>
+						<label><input type="radio" name="reward_type" value="new_coupon"> <?php \esc_html_e('New coupon', 'lws-advent-calendar'); ?></label>
 						<label><input type="radio" name="reward_type" value="coupon"> <?php \esc_html_e('Existing WooCommerce coupon', 'lws-advent-calendar'); ?></label>
 					</fieldset>
 
@@ -293,6 +295,24 @@ class Admin
 							<p class="description" id="<?php echo \esc_attr($id); ?>text-help"><?php \esc_html_e('Shortcodes run in the reward. A YouTube or Vimeo address alone on its line shows the video.', 'lws-advent-calendar'); ?></p>
 						</div>
 
+					<label class="lws-advent-calendar-reward-new-coupon" for="<?php echo \esc_attr($id); ?>amount"><?php \esc_html_e('Discount', 'lws-advent-calendar'); ?></label>
+					<div class="lws-advent-calendar-reward-new-coupon lws-advent-calendar-discount">
+						<input id="<?php echo \esc_attr($id); ?>amount" type="number" name="coupon_amount" min="0" step="any">
+						<select name="coupon_type" aria-label="<?php \esc_attr_e('Unit', 'lws-advent-calendar'); ?>">
+							<option value="percent"><?php \esc_html_e('% off the cart', 'lws-advent-calendar'); ?></option>
+							<option value="fixed_cart"><?php \esc_html_e('Fixed amount off the cart', 'lws-advent-calendar'); ?></option>
+						</select>
+					</div>
+
+					<label class="lws-advent-calendar-reward-new-coupon" for="<?php echo \esc_attr($id); ?>end"><?php \esc_html_e('Ends on', 'lws-advent-calendar'); ?></label>
+					<div class="lws-advent-calendar-reward-new-coupon">
+						<input id="<?php echo \esc_attr($id); ?>end" type="date" name="coupon_end" aria-describedby="<?php echo \esc_attr($id); ?>end-help">
+						<p class="description" id="<?php echo \esc_attr($id); ?>end-help"><?php \esc_html_e('Leave empty for no end date.', 'lws-advent-calendar'); ?></p>
+					</div>
+
+					<label class="lws-advent-calendar-reward-new-coupon" for="<?php echo \esc_attr($id); ?>code"><?php \esc_html_e('Coupon code', 'lws-advent-calendar'); ?></label>
+					<div class="lws-advent-calendar-reward-new-coupon"><input id="<?php echo \esc_attr($id); ?>code" type="text" name="coupon_code" maxlength="64"></div>
+
 					<label class="lws-advent-calendar-reward-coupon" for="<?php echo \esc_attr($id); ?>coupon"><?php \esc_html_e('Coupon', 'lws-advent-calendar'); ?></label>
 					<div class="lws-advent-calendar-reward-coupon">
 						<div class="lws-advent-calendar-coupon-picker"><select id="<?php echo \esc_attr($id); ?>coupon" name="reward_coupon" aria-describedby="<?php echo \esc_attr($id); ?>coupon-help"></select></div>
@@ -300,6 +320,7 @@ class Admin
 							<?php \esc_html_e('Its amount, validity and usage limits stay set in WooCommerce.', 'lws-advent-calendar'); ?>
 							<a href="<?php echo \esc_url(\admin_url('edit.php?post_type=shop_coupon')); ?>"><?php \esc_html_e('Manage coupons', 'lws-advent-calendar'); ?></a>
 						</p>
+						<p class="description"><a class="lws-advent-calendar-coupon-edit" href="#" target="_blank" rel="noopener" hidden><?php \esc_html_e('Edit in WooCommerce', 'lws-advent-calendar'); ?></a></p>
 					</div>
 
 					<div class="notice notice-error inline lws-advent-calendar-dialog__error" role="alert" hidden><p></p></div>

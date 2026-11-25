@@ -48,14 +48,58 @@
 		error.hidden = false;
 	}
 
-	/** Shows the text reward row or the coupon row, after the reward type. */
+	var suggested = { code: '', end: '', suffix: '' };
+
+	function randomSuffix() {
+		var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+		var out = '';
+		for (var i = 0; i < 4; i++) {
+			out += chars.charAt(Math.floor(Math.random() * chars.length));
+		}
+		return out;
+	}
+
+	/** Fills the code and the end date of a new coupon, unless the person typed their own. */
+	function suggest() {
+		if ('new_coupon' !== form.elements.reward_type.value) {
+			return;
+		}
+		var slug = form.elements.label.value.toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 52).replace(/-+$/, '');
+		var code = 'ADVENT-' + (slug ? slug + '-' : '') + suggested.suffix;
+		if ('' === form.elements.coupon_code.value || form.elements.coupon_code.value === suggested.code) {
+			form.elements.coupon_code.value = code;
+			suggested.code = code;
+		}
+		var year = /^(\d{4})-/.exec(form.elements.open_date.value);
+		var end = year ? year[1] + '-12-31' : '';
+		if (end && (form.elements.coupon_end.value === suggested.end || ('' === form.elements.coupon_end.value && '' === suggested.end))) {
+			form.elements.coupon_end.value = end;
+			suggested.end = end;
+		}
+	}
+
+	/** Shows the rows matching the reward type: text, new coupon or existing coupon. */
 	function sync() {
 		form.classList.toggle('is-coupon', 'coupon' === form.elements.reward_type.value);
+		form.classList.toggle('is-new-coupon', 'new_coupon' === form.elements.reward_type.value);
+		suggest();
+	}
+
+	var couponEdit = dialog.querySelector('.lws-advent-calendar-coupon-edit');
+
+	/** Points the link to the selected coupon in WooCommerce, hidden when none is selected. */
+	function syncEditLink() {
+		var id = form.elements.reward_coupon.value;
+		couponEdit.hidden = !id;
+		if (id) {
+			couponEdit.href = root.dataset.couponEdit + '?post=' + encodeURIComponent(id) + '&action=edit';
+		}
 	}
 
 	/** Opens the dialog on a box, or empty to add one. */
 	function edit(box) {
 		form.reset();
+		suggested = { code: '', end: '', suffix: randomSuffix() };
 		error.hidden = true;
 		form.elements.id.value = box ? box.id : 0;
 		if (box) {
@@ -94,10 +138,16 @@
 		}
 	});
 
+	coupon.on('change', syncEditLink);
+
 	form.addEventListener('change', function (event) {
 		if ('reward_type' === event.target.name) {
 			sync();
 		}
+	});
+
+	['open_date', 'label'].forEach(function (name) {
+		form.elements[name].addEventListener('input', suggest);
 	});
 
 	form.addEventListener('submit', function (event) {

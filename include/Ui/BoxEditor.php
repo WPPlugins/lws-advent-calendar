@@ -3,6 +3,7 @@ namespace CodeFaeries\AdventCalendar\Ui;
 
 use CodeFaeries\AdventCalendar\Core\Calendar;
 use CodeFaeries\AdventCalendar\Core\Calendars;
+use CodeFaeries\AdventCalendar\Core\NewCoupon;
 
 // don't call the file directly
 if (!defined('ABSPATH')) exit();
@@ -36,15 +37,42 @@ class BoxEditor
 		$box = array(
 			'open_date'   => isset($_POST['open_date']) ? \sanitize_text_field(\wp_unslash($_POST['open_date'])) : '',
 			'label'       => isset($_POST['label']) ? \sanitize_text_field(\wp_unslash($_POST['label'])) : '',
-			'reward_type' => (isset($_POST['reward_type']) && 'coupon' === $_POST['reward_type']) ? 'coupon' : 'text',
+			'reward_type' => isset($_POST['reward_type']) ? \sanitize_key(\wp_unslash($_POST['reward_type'])) : '',
 		);
+		if (!\in_array($box['reward_type'], array('coupon', 'new_coupon'), true)) {
+			$box['reward_type'] = 'text';
+		}
 
+		$newCouponId = 0;
 		$date = \DateTimeImmutable::createFromFormat('!Y-m-d', $box['open_date']);
 		if (!$date || $date->format('Y-m-d') !== $box['open_date']) {
 			$this->fail(\__('Please enter a valid opening date.', 'lws-advent-calendar'));
 		}
 
-		if ('coupon' === $box['reward_type']) {
+		if ('new_coupon' === $box['reward_type']) {
+			if (!\current_user_can('edit_shop_coupons')) {
+				$this->fail(\__('You are not allowed to create coupons.', 'lws-advent-calendar'), 403);
+			}
+			$fields = array(
+				'amount' => isset($_POST['coupon_amount']) ? \sanitize_text_field(\wp_unslash($_POST['coupon_amount'])) : '',
+				'type'   => isset($_POST['coupon_type']) ? \sanitize_text_field(\wp_unslash($_POST['coupon_type'])) : '',
+				'end'    => isset($_POST['coupon_end']) ? \sanitize_text_field(\wp_unslash($_POST['coupon_end'])) : '',
+				'code'   => isset($_POST['coupon_code']) ? \sanitize_text_field(\wp_unslash($_POST['coupon_code'])) : '',
+			);
+			$message = NewCoupon::validate($fields, $box['open_date']);
+			if ('' !== $message) {
+				$this->fail($message);
+			}
+			$newCouponId = NewCoupon::createUnique($fields, $box['label']);
+			if (NewCoupon::CODE_TAKEN === $newCouponId) {
+				$this->fail(\__('This coupon code is already used. Choose another one.', 'lws-advent-calendar'));
+			}
+			if ($newCouponId <= 0) {
+				$this->fail(\__('The coupon could not be created.', 'lws-advent-calendar'));
+			}
+			$box['reward_type'] = 'coupon';
+			$box['reward_content'] = (string) $newCouponId;
+		} elseif ('coupon' === $box['reward_type']) {
 			$couponId = isset($_POST['reward_coupon']) ? \absint(\wp_unslash($_POST['reward_coupon'])) : 0;
 			if (!$couponId || 'shop_coupon' !== \get_post_type($couponId) || 'publish' !== \get_post_status($couponId)) {
 				$this->fail(\__('Please choose a coupon.', 'lws-advent-calendar'));
@@ -60,9 +88,17 @@ class BoxEditor
 
 		// Last, after the four fields whose formats saveBox lists first; ignored when a box is edited.
 		$box['calendar_id'] = $calendarId;
-		$boxId = Calendar::saveBox($boxId, $box);
+		try {
+			$boxId = Calendar::saveBox($boxId, $box);
+		} catch (\Throwable $e) {
+			$boxId = 0;
+		}
 		// phpcs:enable
 		if (!$boxId) {
+			if ($newCouponId) {
+				// A failed delete leaves the coupon behind; there is nothing better to do than fail below.
+				\wp_delete_post($newCouponId, true);
+			}
 			$this->fail(\__('The box could not be saved.', 'lws-advent-calendar'));
 		}
 		Calendar::forgetLegacyReward($boxId);

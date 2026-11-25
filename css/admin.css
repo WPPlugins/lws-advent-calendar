@@ -152,8 +152,25 @@
 
 /* Only the row matching the reward type shows. */
 .lws-advent-calendar-box-form:not(.is-coupon) .lws-advent-calendar-reward-coupon,
-.lws-advent-calendar-box-form.is-coupon .lws-advent-calendar-reward-text {
+.lws-advent-calendar-box-form:not(.is-new-coupon) .lws-advent-calendar-reward-new-coupon,
+.lws-advent-calendar-box-form.is-coupon .lws-advent-calendar-reward-text,
+.lws-advent-calendar-box-form.is-new-coupon .lws-advent-calendar-reward-text {
 	display: none;
+}
+
+.lws-advent-calendar-discount {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 8px;
+}
+
+.lws-advent-calendar-dialog__body input[type="number"] {
+	width: 90px;
+}
+
+.lws-advent-calendar-dialog__body input[name="coupon_code"] {
+	width: 100%;
+	max-width: 280px;
 }
 
 .lws-advent-calendar-dialog__footer {

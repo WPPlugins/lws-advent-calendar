@@ -31,6 +31,7 @@ class ComposerStaticInit0fa979c2d14c89ff5bc4b82ce4e15615
         'CodeFaeries\\AdventCalendar\\Core\\DoorLayers' => __DIR__ . '/../..' . '/include/Core/DoorLayers.php',
         'CodeFaeries\\AdventCalendar\\Core\\EmbedHosts' => __DIR__ . '/../..' . '/include/Core/EmbedHosts.php',
         'CodeFaeries\\AdventCalendar\\Core\\Look' => __DIR__ . '/../..' . '/include/Core/Look.php',
+        'CodeFaeries\\AdventCalendar\\Core\\NewCoupon' => __DIR__ . '/../..' . '/include/Core/NewCoupon.php',
         'CodeFaeries\\AdventCalendar\\Core\\NextBox' => __DIR__ . '/../..' . '/include/Core/NextBox.php',
         'CodeFaeries\\AdventCalendar\\Core\\Opener' => __DIR__ . '/../..' . '/include/Core/Opener.php',
         'CodeFaeries\\AdventCalendar\\Core\\Participants' => __DIR__ . '/../..' . '/include/Core/Participants.php',

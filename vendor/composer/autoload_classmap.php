@@ -16,6 +16,7 @@ return array(
     'CodeFaeries\\AdventCalendar\\Core\\DoorLayers' => $baseDir . '/include/Core/DoorLayers.php',
     'CodeFaeries\\AdventCalendar\\Core\\EmbedHosts' => $baseDir . '/include/Core/EmbedHosts.php',
     'CodeFaeries\\AdventCalendar\\Core\\Look' => $baseDir . '/include/Core/Look.php',
+    'CodeFaeries\\AdventCalendar\\Core\\NewCoupon' => $baseDir . '/include/Core/NewCoupon.php',
     'CodeFaeries\\AdventCalendar\\Core\\NextBox' => $baseDir . '/include/Core/NextBox.php',
     'CodeFaeries\\AdventCalendar\\Core\\Opener' => $baseDir . '/include/Core/Opener.php',
     'CodeFaeries\\AdventCalendar\\Core\\Participants' => $baseDir . '/include/Core/Participants.php',
