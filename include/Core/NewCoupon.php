@@ -37,8 +37,9 @@ class NewCoupon
 			if (!$date || $date->format('Y-m-d') !== $end) {
 				return \__('Please enter a valid end date.', 'lws-advent-calendar');
 			}
-			if ($end < $openDate) {
-				return \__('The coupon must not end before the box opens.', 'lws-advent-calendar');
+			// WooCommerce expires a coupon at 00:00 of its end date: one ending on the opening day is already refused.
+			if ($end <= $openDate) {
+				return \__('The coupon must end after the day the box opens.', 'lws-advent-calendar');
 			}
 		}
 

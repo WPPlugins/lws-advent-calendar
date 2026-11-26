@@ -62,7 +62,7 @@ class AppearanceTab
 		echo '<p class="description">';
 		\printf(
 			'<a href="%s" target="_blank" rel="noopener">%s</a>',
-			\esc_url('https://plugins.longwatchstudio.com/product/my-christmas-advent-calendar-pro/'),
+			\esc_url(Admin::PRO_URL),
 			\esc_html__('My Christmas Advent Calendar Pro adds three more themes (Night village, Scandinavian workshop, Candy cane) and four more ways to open a box.', 'lws-advent-calendar')
 		);
 		echo '</p></fieldset>';

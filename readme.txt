@@ -4,7 +4,7 @@ Tags: advent calendar, woocommerce, christmas, christmas calendar, calendrier de
 Requires at least: 7.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.8.0
+Stable tag: 0.9.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -14,7 +14,7 @@ An advent calendar for your WooCommerce shop: customers open one box a day, with
 
 My Christmas Advent Calendar adds an advent calendar to your WooCommerce shop. Every box has an opening date and a reward. On that day, each customer can open the box once and see the reward in a dialog. You choose whether customers log in to open boxes, or give an e-mail address once and open boxes without an account.
 
-A Christmas calendar gives your customers a reason to come back to your shop every day of December: a discount code one day, free shipping the next, a kind word or a gift idea in between. The calendar is ready on activation, with 24 boxes to fill and a page to publish.
+A Christmas calendar gives your customers a reason to come back to your shop every day of December: a discount code one day, free shipping the next, a kind word or a gift idea in between. The calendar is ready on activation, with 24 boxes to fill and a page to publish. A setup wizard fills the whole calendar in three steps, a discount or a text for every day, and publishes its page.
 
 = For your customers =
 
@@ -151,8 +151,16 @@ Deleting the plugin removes its settings, its boxes, its openings and the e-mail
 7. Pro: the Night village theme, opened boxes showing what they held.
 8. Pro: the Scandinavian workshop theme.
 9. Pro: the Candy cane theme.
+10. The setup wizard, step 2: choose a discount or a text for every day.
 
 == Changelog ==
+
+= 0.9.0 =
+A setup wizard fills your calendar for you.
+
+* New: a setup wizard fills the whole calendar in three steps, a discount or a text for every day, and publishes its page.
+* Fixed: the Boxes tab now flags a box whose coupon ends before the box opens, as after "Move every date one year later", instead of showing it ready.
+* Fixed: a box coupon can no longer end on the day its box opens, a day WooCommerce already refuses it.
 
 = 0.8.0 =
 Create the coupon of a box without leaving the calendar.
@@ -211,6 +219,9 @@ An advent calendar for WooCommerce: dated boxes, one opening per logged-in custo
 * New: clean removal of settings, boxes and openings when the plugin is deleted.
 
 == Upgrade Notice ==
+
+= 0.9.0 =
+Adds a setup wizard that fills the whole calendar in three steps and publishes its page, and flags the box coupons that end before their box opens.
 
 = 0.8.0 =
 Adds the creation of a box's coupon from its settings, with its discount, end date and code. Nothing else changes.

@@ -109,6 +109,17 @@ class Calendar
 		return \wc_get_coupon_code_by_id((int) $box->reward_content);
 	}
 
+	/** @return bool whether the box's coupon expires before the day the box opens, as after a new season. */
+	public static function couponEndsBeforeOpening($box): bool
+	{
+		if ('' === self::couponCode($box)) {
+			return false;
+		}
+		$expires = (new \WC_Coupon((int) $box->reward_content))->get_date_expires();
+		// WooCommerce expires a coupon at 00:00 of its end date: one ending on the opening day is already refused that day.
+		return $expires && $expires->date_i18n('Y-m-d') <= $box->open_date;
+	}
+
 	/** @return int[] ids of the boxes whose reward is that coupon; a coupon reward stores the coupon post id. */
 	public static function boxIdsWithCoupon(int $couponId): array
 	{

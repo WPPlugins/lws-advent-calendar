@@ -4,6 +4,7 @@ namespace CodeFaeries\AdventCalendar\Ui;
 use CodeFaeries\AdventCalendar\Core\Calendar;
 use CodeFaeries\AdventCalendar\Core\Calendars;
 use CodeFaeries\AdventCalendar\Core\Clock;
+use CodeFaeries\AdventCalendar\Core\Setup;
 
 // don't call the file directly
 if (!defined('ABSPATH')) exit();
@@ -12,6 +13,9 @@ if (!defined('ABSPATH')) exit();
 class Admin
 {
 	const CAPABILITY = 'manage_woocommerce';
+
+	/** Where the Free sends a merchant to the Pro. */
+	const PRO_URL = 'https://plugins.longwatchstudio.com/product/my-christmas-advent-calendar-pro/';
 
 	/** @var string page hook returned by add_submenu_page() */
 	private $hook = '';
@@ -23,6 +27,7 @@ class Admin
 		(new BoxEditor())->register();
 		(new SettingsTab())->register();
 		(new AppearanceTab())->register();
+		(new SetupPage())->register();
 	}
 
 	public function menu()
@@ -122,6 +127,13 @@ class Admin
 	{
 		$calendarId = self::calendarId();
 		echo '<div class="notice notice-info inline"><p>' . $this->pageText($calendarId) . '</p></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by pageText()
+		if (Calendars::DEFAULT_ID === $calendarId && Setup::isAvailable()) {
+			\printf(
+				'<p><a class="button button-primary" href="%s">%s</a></p>',
+				\esc_url(SetupPage::url()),
+				\esc_html__('Set up my calendar', 'lws-advent-calendar')
+			);
+		}
 
 		\printf(
 			'<div class="lws-advent-calendar-boxes" data-calendar="%d" data-ajax-url="%s" data-nonce="%s" data-confirm="%s" data-error="%s" data-add-title="%s" data-edit-title="%s" data-search="%s" data-season-confirm="%s" data-coupon-edit="%s">',
@@ -133,7 +145,7 @@ class Admin
 			\esc_attr__('Add a box', 'lws-advent-calendar'),
 			\esc_attr__('Edit box', 'lws-advent-calendar'),
 			\esc_attr__('Search a coupon by its code', 'lws-advent-calendar'),
-			\esc_attr__('Start a new season? Every box moves one year later and every opening of this calendar is deleted: coupons won so far will be refused at checkout, and statistics and streaks start again.', 'lws-advent-calendar'),
+			\esc_attr__('Start a new season? Every box moves one year later and every opening of this calendar is deleted: coupons won so far will be refused at checkout, and statistics and streaks start again. Coupons that end before their box opens are flagged in the list.', 'lws-advent-calendar'),
 			\esc_url(\admin_url('post.php'))
 		);
 
@@ -221,6 +233,15 @@ class Admin
 			$reward = \wp_trim_words(\wp_strip_all_tags($box->reward_content), 12);
 		}
 		$isDemo = Calendar::isDemoBox((int) $box->id);
+		if ($isDemo) {
+			$status = array('demo', \__('Demo reward, to replace', 'lws-advent-calendar'));
+		} elseif ($isCoupon && '' === $code) {
+			$status = array('expired', \__('Coupon deleted', 'lws-advent-calendar'));
+		} elseif ($isCoupon && Calendar::couponEndsBeforeOpening($box)) {
+			$status = array('expired', \__('Coupon ends before this box opens', 'lws-advent-calendar'));
+		} else {
+			$status = array('ready', \__('Ready', 'lws-advent-calendar'));
+		}
 
 		// Raw fields fill the edit dialog; a deleted coupon is left out so that another one must be chosen.
 		$fields = array(
@@ -251,8 +272,8 @@ class Admin
 			\esc_html__('Delete', 'lws-advent-calendar'),
 			\esc_html($box->label),
 			\esc_html($reward),
-			$isDemo ? 'demo' : 'ready',
-			$isDemo ? \esc_html__('Demo reward, to replace', 'lws-advent-calendar') : \esc_html__('Ready', 'lws-advent-calendar'),
+			\esc_attr($status[0]),
+			\esc_html($status[1]),
 			\esc_html__('Show more details', 'lws-advent-calendar'),
 			\esc_attr__('Label', 'lws-advent-calendar'),
 			\esc_attr__('Reward', 'lws-advent-calendar'),
@@ -350,7 +371,7 @@ class Admin
 		echo '<ul class="ul-disc"><li>' . \implode('</li><li>', \array_map('esc_html', $features)) . '</li></ul>';
 		\printf(
 			'<p><a class="button button-primary" href="%s" target="_blank" rel="noopener">%s</a></p></div>',
-			\esc_url('https://plugins.longwatchstudio.com/product/my-christmas-advent-calendar-pro/'),
+			\esc_url(self::PRO_URL),
 			\esc_html__('My Christmas Advent Calendar Pro on Long Watch Studio', 'lws-advent-calendar')
 		);
 	}

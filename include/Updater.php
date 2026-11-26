@@ -5,6 +5,8 @@ use CodeFaeries\AdventCalendar\Core\Calendar;
 use CodeFaeries\AdventCalendar\Core\Calendars;
 use CodeFaeries\AdventCalendar\Core\Look;
 use CodeFaeries\AdventCalendar\Core\Settings;
+use CodeFaeries\AdventCalendar\Core\Setup;
+use CodeFaeries\AdventCalendar\Ui\SetupPage;
 
 // don't call the file directly
 if (!defined('ABSPATH')) exit();
@@ -14,7 +16,7 @@ class Updater
 {
 	const BOX_COUNT = 24;
 	const PAGE_CONTENT = "<!-- wp:shortcode -->\n[codefaeries_advent_calendar]\n<!-- /wp:shortcode -->";
-	const OPTIONS = array('codefaeries_advent_calendar_version', 'codefaeries_advent_calendar_page_id', 'codefaeries_advent_calendar_demo_boxes', Settings::OPTION, Look::OPTION, Calendar::LEGACY_REWARDS_OPTION);
+	const OPTIONS = array('codefaeries_advent_calendar_version', 'codefaeries_advent_calendar_page_id', 'codefaeries_advent_calendar_demo_boxes', Settings::OPTION, Look::OPTION, Setup::OPTION, Calendar::LEGACY_REWARDS_OPTION);
 
 	public static function checkUpdate()
 	{
@@ -35,6 +37,10 @@ class Updater
 			\add_option(Settings::OPTION, array('mode' => Settings::MODE_EMAIL, 'missed' => Settings::MISSED_LOCKED, 'locked_message' => \__('Come back on {date}.', 'lws-advent-calendar')));
 			// Only a new install gets the Tradition look; an update keeps no option and so keeps the style of its site.
 			\add_option(Look::OPTION, array('theme' => Look::TRADITION, 'color' => ''));
+			// The next admin screen of a user who can set the calendar up leads to the wizard; never after a WP-CLI install.
+			if (!(\defined('WP_CLI') && WP_CLI)) {
+				\set_transient(SetupPage::REDIRECT, 1, 30);
+			}
 		} elseif (\version_compare($oldVersion, '0.6.0', '<')) {
 			// Rewards saved before 0.6.0 knew no videos nor shortcodes: they keep their display until their box is saved.
 			Calendar::listLegacyRewards();
