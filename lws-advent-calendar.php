@@ -5,13 +5,15 @@
  * Plugin URI: https://plugins.longwatchstudio.com/
  * Author: Long Watch Studio
  * Author URI: https://longwatchstudio.com
- * Version: 0.9.0
+ * Version: 0.9.1
  * Requires at least: 7.0
  * Requires PHP: 7.4
  * Requires Plugins: woocommerce
  * License: GPLv2 or later
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: lws-advent-calendar
+ * WC requires at least: 7.0
+ * WC tested up to: 11.3
  */
 
 // don't call the file directly

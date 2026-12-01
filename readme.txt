@@ -2,9 +2,9 @@
 Contributors: lwsdevelopers
 Tags: advent calendar, woocommerce, christmas, christmas calendar, calendrier de l'avent
 Requires at least: 7.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.9.0
+Stable tag: 0.9.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -154,6 +154,10 @@ Deleting the plugin removes its settings, its boxes, its openings and the e-mail
 10. The setup wizard, step 2: choose a discount or a text for every day.
 
 == Changelog ==
+
+= 0.9.1 - 2026-11-30 =
+* Tag - WordPress tested up to 7.2
+* Tag - WooCommerce tested up to 11.3
 
 = 0.9.0 =
 A setup wizard fills your calendar for you.
