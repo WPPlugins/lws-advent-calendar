@@ -78,15 +78,20 @@ class BoxEditor
 				$this->fail(\__('Please choose a coupon.', 'lws-advent-calendar'));
 			}
 			$box['reward_content'] = (string) $couponId;
+		}
+		if ('coupon' === $box['reward_type']) {
+			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- RewardText::kses() sanitizes it
+			$box['reward_note'] = isset($_POST['reward_note']) ? \trim(RewardText::kses(\wp_unslash($_POST['reward_note']))) : '';
 		} else {
 			// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- RewardText::kses() sanitizes it
 			$box['reward_content'] = isset($_POST['reward_text']) ? RewardText::kses(\wp_unslash($_POST['reward_text'])) : '';
 			if ('' === \trim($box['reward_content'])) {
 				$this->fail(\__('Please enter a reward.', 'lws-advent-calendar'));
 			}
+			$box['reward_note'] = '';
 		}
 
-		// Last, after the four fields whose formats saveBox lists first; ignored when a box is edited.
+		// Ignored when a box is edited.
 		$box['calendar_id'] = $calendarId;
 		try {
 			$boxId = Calendar::saveBox($boxId, $box);
@@ -102,9 +107,7 @@ class BoxEditor
 			$this->fail(\__('The box could not be saved.', 'lws-advent-calendar'));
 		}
 		Calendar::forgetLegacyReward($boxId);
-		if ('text' === $box['reward_type']) {
-			RewardText::warm($box['reward_content']);
-		}
+		RewardText::warm('text' === $box['reward_type'] ? $box['reward_content'] : $box['reward_note']);
 		\wp_send_json_success(array('box' => $boxId));
 	}
 

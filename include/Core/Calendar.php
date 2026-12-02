@@ -11,12 +11,13 @@ class Calendar
 	const SEASON_NOT_STARTED = -1;
 	const SEASON_NOT_RESTORED = -2;
 
-	/** @return object[] boxes of one calendar ordered by opening date, each with id, calendar_id, open_date, label, reward_type, reward_content. */
+	/** @return object[] boxes of one calendar ordered by opening date, each with id, calendar_id, open_date, label, reward_type,
+	 *                   reward_content and reward_note, the text shown with a coupon (null when none was saved). */
 	public static function boxes(int $calendarId = Calendars::DEFAULT_ID): array
 	{
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		return $wpdb->get_results($wpdb->prepare("SELECT id, calendar_id, open_date, label, reward_type, reward_content FROM {$wpdb->codefaeriesAdventCalendarBoxes} WHERE calendar_id = %d ORDER BY open_date, id", $calendarId));
+		return $wpdb->get_results($wpdb->prepare("SELECT id, calendar_id, open_date, label, reward_type, reward_content, reward_note FROM {$wpdb->codefaeriesAdventCalendarBoxes} WHERE calendar_id = %d ORDER BY open_date, id", $calendarId));
 	}
 
 	/** @return int[] ids of the boxes of one calendar. */
@@ -79,7 +80,7 @@ class Calendar
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		return $wpdb->get_row($wpdb->prepare(
-			"SELECT id, calendar_id, open_date, label, reward_type, reward_content FROM {$wpdb->codefaeriesAdventCalendarBoxes} WHERE id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			"SELECT id, calendar_id, open_date, label, reward_type, reward_content, reward_note FROM {$wpdb->codefaeriesAdventCalendarBoxes} WHERE id = %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			$boxId
 		));
 	}
@@ -135,17 +136,16 @@ class Calendar
 	}
 
 	/** Inserts the box when $boxId is 0, updates it otherwise.
-	 *  @param array $box open_date, label, reward_type, reward_content; calendar_id on insert only (default 1), a box never changes calendar.
+	 *  @param array $box open_date, label, reward_type, reward_content, optionally reward_note; calendar_id on insert only
+	 *                    (default 1), a box never changes calendar.
 	 *  @return int the box id, 0 on failure. */
 	public static function saveBox(int $boxId, array $box): int
 	{
 		global $wpdb;
-		$formats = array('%s', '%s', '%s', '%s');
 		if (!$boxId) {
 			$box['calendar_id'] = isset($box['calendar_id']) && (int) $box['calendar_id'] > 0 ? (int) $box['calendar_id'] : Calendars::DEFAULT_ID;
-			$formats[] = '%d';
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-			return $wpdb->insert($wpdb->codefaeriesAdventCalendarBoxes, $box, $formats) ? (int) $wpdb->insert_id : 0;
+			return $wpdb->insert($wpdb->codefaeriesAdventCalendarBoxes, $box, self::formats($box)) ? (int) $wpdb->insert_id : 0;
 		}
 
 		$previous = self::box($boxId);
@@ -154,13 +154,21 @@ class Calendar
 		}
 		unset($box['calendar_id']);
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		if (false === $wpdb->update($wpdb->codefaeriesAdventCalendarBoxes, $box, array('id' => $boxId), $formats, array('%d'))) {
+		if (false === $wpdb->update($wpdb->codefaeriesAdventCalendarBoxes, $box, array('id' => $boxId), self::formats($box), array('%d'))) {
 			return 0;
 		}
 		if ($previous->reward_type !== $box['reward_type'] || $previous->reward_content !== $box['reward_content']) {
 			self::forgetDemoBox($boxId);
 		}
 		return $boxId;
+	}
+
+	/** @return string[] the $wpdb format of each field of a box, in its order. */
+	private static function formats(array $box): array
+	{
+		return \array_map(function ($column) {
+			return 'calendar_id' === $column ? '%d' : '%s';
+		}, \array_keys($box));
 	}
 
 	/** Deletes the box and the openings recorded on it. */

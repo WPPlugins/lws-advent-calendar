@@ -160,7 +160,8 @@
 .lws-advent-calendar-box-form:not(.is-coupon) .lws-advent-calendar-reward-coupon,
 .lws-advent-calendar-box-form:not(.is-new-coupon) .lws-advent-calendar-reward-new-coupon,
 .lws-advent-calendar-box-form.is-coupon .lws-advent-calendar-reward-text,
-.lws-advent-calendar-box-form.is-new-coupon .lws-advent-calendar-reward-text {
+.lws-advent-calendar-box-form.is-new-coupon .lws-advent-calendar-reward-text,
+.lws-advent-calendar-box-form:not(.is-coupon):not(.is-new-coupon) .lws-advent-calendar-reward-note {
 	display: none;
 }
 

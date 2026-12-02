@@ -252,6 +252,7 @@ class Admin
 			'reward_text'  => $isCoupon ? '' : $box->reward_content,
 			'coupon_id'    => '' === $code ? '' : $box->reward_content,
 			'coupon_code'  => $code,
+			'reward_note'  => $isCoupon ? (string) $box->reward_note : '',
 		);
 
 		\printf(
@@ -342,6 +343,11 @@ class Admin
 							<a href="<?php echo \esc_url(\admin_url('edit.php?post_type=shop_coupon')); ?>"><?php \esc_html_e('Manage coupons', 'lws-advent-calendar'); ?></a>
 						</p>
 						<p class="description"><a class="lws-advent-calendar-coupon-edit" href="#" target="_blank" rel="noopener" hidden><?php \esc_html_e('Edit in WooCommerce', 'lws-advent-calendar'); ?></a></p>
+					</div>
+
+					<label class="lws-advent-calendar-reward-note" for="<?php echo \esc_attr($id); ?>note"><?php \esc_html_e('Text shown with the coupon', 'lws-advent-calendar'); ?></label>
+					<div class="lws-advent-calendar-reward-note"><textarea id="<?php echo \esc_attr($id); ?>note" name="reward_note" rows="3" aria-describedby="<?php echo \esc_attr($id); ?>note-help"></textarea>
+						<p class="description" id="<?php echo \esc_attr($id); ?>note-help"><?php \esc_html_e('Optional. Shown under the discount when the box is opened, for instance to explain how to use the coupon.', 'lws-advent-calendar'); ?></p>
 					</div>
 
 					<div class="notice notice-error inline lws-advent-calendar-dialog__error" role="alert" hidden><p></p></div>

@@ -14,6 +14,8 @@ if (!defined('ABSPATH')) exit();
 class Shortcode
 {
 	const TAG = 'codefaeries_advent_calendar';
+	/** Names of products and categories a coupon sentence lists before telling how many more. */
+	const MAX_NAMES = 5;
 
 	const GIFT_ICON  = '<svg width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" focusable="false"><rect x="5" y="12" width="20" height="13"/><rect x="3" y="8" width="24" height="5"/><path d="M15 8v17M15 8c-2-4-7-5-7-2s5 2 7 2zM15 8c2-4 7-5 7-2s-5 2-7 2z"/></svg>';
 	const CLOSE_ICON = '<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" focusable="false"><path d="M3 3l12 12M15 3L3 15"/></svg>';
@@ -242,6 +244,7 @@ class Shortcode
 			'text'        => '',
 			'code'        => '',
 			'description' => '',
+			'note'        => '',
 			'button'      => '',
 		);
 		if ('coupon' === $box->reward_type) {
@@ -253,6 +256,7 @@ class Shortcode
 				$reward['title'] = \__('You won a coupon', 'lws-advent-calendar');
 				$reward['code'] = $code;
 				$reward['description'] = self::couponDescription($coupon);
+				$reward['note'] = RewardText::render((string) ($box->reward_note ?? ''));
 				$reward['button'] = \__('Apply to cart', 'lws-advent-calendar');
 			}
 		} else {
@@ -263,7 +267,8 @@ class Shortcode
 
 		/**
 		 * Lets an add-on change what the dialog shows for an opened box.
-		 * @param array $reward title and button: plain text; text and description: HTML; code: the coupon code, '' for none.
+		 * @param array $reward title and button: plain text; text, description and note (the merchant's text under the
+		 *                      description of a coupon): HTML; code: the coupon code, '' for none.
 		 * @param object $box the box, from Calendar::box().
 		 * @param \WC_Coupon|null $coupon the box coupon, null for a text reward or a deleted coupon.
 		 */
@@ -290,6 +295,9 @@ class Shortcode
 		if ('' !== $reward['description']) {
 			$html .= '<p class="lws-advent-calendar__reward-description">' . \wp_kses_post($reward['description']) . '</p>';
 		}
+		if ('' !== \trim((string) $reward['note'])) {
+			$html .= '<div class="lws-advent-calendar__reward-note">' . RewardText::kses((string) $reward['note']) . '</div>';
+		}
 		if ('' !== $reward['code'] && '' !== $reward['button']) {
 			$preview = Preview::active();
 			if ($preview) {
@@ -315,7 +323,7 @@ class Shortcode
 		return '<div class="lws-advent-calendar__reward" hidden>' . $html . '</div>';
 	}
 
-	/** @return string HTML sentences telling the discount and the end date of the coupon. */
+	/** @return string HTML sentences telling the discount, the conditions WooCommerce checks and the end date of the coupon. */
 	private static function couponDescription(\WC_Coupon $coupon): string
 	{
 		$restricted = $coupon->get_product_ids() || $coupon->get_product_categories();
@@ -342,11 +350,68 @@ class Shortcode
 		if ($coupon->get_free_shipping()) {
 			$sentences[] = \__('Free shipping.', 'lws-advent-calendar');
 		}
+		$minimum = (float) $coupon->get_minimum_amount() > 0 ? \wc_price($coupon->get_minimum_amount()) : '';
+		$maximum = (float) $coupon->get_maximum_amount() > 0 ? \wc_price($coupon->get_maximum_amount()) : '';
+		if ('' !== $minimum && '' !== $maximum) {
+			/* translators: 1: minimum order amount, 2: maximum order amount */
+			$sentences[] = \sprintf(\__('For orders from %1$s to %2$s.', 'lws-advent-calendar'), $minimum, $maximum);
+		} elseif ('' !== $minimum) {
+			/* translators: %s: minimum order amount */
+			$sentences[] = \sprintf(\__('For orders of at least %s.', 'lws-advent-calendar'), $minimum);
+		} elseif ('' !== $maximum) {
+			/* translators: %s: maximum order amount */
+			$sentences[] = \sprintf(\__('For orders up to %s.', 'lws-advent-calendar'), $maximum);
+		}
+		$allowed = self::names($coupon->get_product_categories(), $coupon->get_product_ids());
+		if ('' !== $allowed) {
+			/* translators: %s: list of product categories and products */
+			$sentences[] = \sprintf(\__('Valid on: %s.', 'lws-advent-calendar'), $allowed);
+		}
+		$excluded = self::names($coupon->get_excluded_product_categories(), $coupon->get_excluded_product_ids());
+		if ('' !== $excluded) {
+			/* translators: %s: list of product categories and products */
+			$sentences[] = \sprintf(\__('Not valid on: %s.', 'lws-advent-calendar'), $excluded);
+		}
+		if ($coupon->get_exclude_sale_items()) {
+			$sentences[] = \__('Not valid on sale items.', 'lws-advent-calendar');
+		}
 		$expires = $coupon->get_date_expires();
 		if ($expires) {
 			/* translators: %s: date */
 			$sentences[] = \sprintf(\__('Valid until %s.', 'lws-advent-calendar'), \wc_format_datetime($expires));
 		}
 		return \implode(' ', $sentences);
+	}
+
+	/**
+	 * @param int[] $categoryIds product categories, named first
+	 * @param int[] $productIds
+	 * @return string escaped HTML: the names that still exist, the first MAX_NAMES then how many more; '' for none.
+	 */
+	private static function names(array $categoryIds, array $productIds): string
+	{
+		$names = array();
+		foreach ($categoryIds as $id) {
+			$term = \get_term((int) $id, 'product_cat');
+			if ($term instanceof \WP_Term) {
+				$names[] = $term->name;
+			}
+		}
+		foreach ($productIds as $id) {
+			$product = \wc_get_product((int) $id);
+			if ($product) {
+				$names[] = $product->get_name();
+			}
+		}
+		if (!$names) {
+			return '';
+		}
+		$more = \count($names) - self::MAX_NAMES;
+		$list = \esc_html(\implode(', ', \array_slice($names, 0, self::MAX_NAMES)));
+		if ($more <= 0) {
+			return $list;
+		}
+		/* translators: 1: list of names, 2: how many names are left out */
+		return \sprintf(\_n('%1$s and %2$d more', '%1$s and %2$d more', $more, 'lws-advent-calendar'), $list, $more);
 	}
 }

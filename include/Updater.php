@@ -27,7 +27,7 @@ class Updater
 		}
 		self::updateDatabaseTables();
 		// A failed key change leaves the old version stored, so the next request tries again.
-		if (3 !== self::openingsKeyColumnCount() || !self::boxesHaveCalendarColumn() || !self::boxesHaveCalendarIndex() || !Calendars::ensureDefault()) {
+		if (3 !== self::openingsKeyColumnCount() || !self::boxesHaveColumn('calendar_id') || !self::boxesHaveColumn('reward_note') || !self::boxesHaveCalendarIndex() || !Calendars::ensureDefault()) {
 			return;
 		}
 		if ('0' === $oldVersion) {
@@ -59,12 +59,12 @@ class Updater
 		return \count((array) $columns);
 	}
 
-	private static function boxesHaveCalendarColumn(): bool
+	private static function boxesHaveColumn(string $name): bool
 	{
 		global $wpdb;
 		$suppress = $wpdb->suppress_errors(true);
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$column = $wpdb->get_var("SHOW COLUMNS FROM {$wpdb->codefaeriesAdventCalendarBoxes} LIKE 'calendar_id'");
+		$column = $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$wpdb->codefaeriesAdventCalendarBoxes} LIKE %s", $name));
 		$wpdb->suppress_errors($suppress);
 		return (bool) $column;
 	}
@@ -92,6 +92,7 @@ class Updater
 			reward_content text NOT NULL,
 			appearance longtext NULL,
 			calendar_id bigint(20) unsigned NOT NULL DEFAULT 1,
+			reward_note text NULL,
 			PRIMARY KEY  (id),
 			KEY open_date (open_date),
 			KEY calendar_date (calendar_id,open_date)

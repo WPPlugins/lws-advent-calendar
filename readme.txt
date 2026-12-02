@@ -4,7 +4,7 @@ Tags: advent calendar, woocommerce, christmas, christmas calendar, calendrier de
 Requires at least: 7.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 0.9.1
+Stable tag: 0.10.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -155,6 +155,12 @@ Deleting the plugin removes its settings, its boxes, its openings and the e-mail
 
 == Changelog ==
 
+= 0.10.0 =
+A coupon box tells your customers the coupon's conditions.
+
+* New: the window of a coupon box now lists the coupon's conditions set in WooCommerce: minimum and maximum order amounts, the categories and products it applies to, the excluded ones and sale items.
+* New: an optional "Text shown with the coupon" in the settings of a coupon box, shown under its conditions when the box is opened.
+
 = 0.9.1 - 2026-11-30 =
 * Tag - WordPress tested up to 7.2
 * Tag - WooCommerce tested up to 11.3
@@ -223,6 +229,9 @@ An advent calendar for WooCommerce: dated boxes, one opening per logged-in custo
 * New: clean removal of settings, boxes and openings when the plugin is deleted.
 
 == Upgrade Notice ==
+
+= 0.10.0 =
+Shows the coupon's conditions in the window of a coupon box and adds an optional text under them. The update adds a column to the boxes table, nothing else changes.
 
 = 0.9.0 =
 Adds a setup wizard that fills the whole calendar in three steps and publishes its page, and flags the box coupons that end before their box opens.

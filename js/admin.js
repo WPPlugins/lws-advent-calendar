@@ -107,6 +107,7 @@
 			form.elements.label.value = box.label;
 			form.elements.reward_type.value = box.reward_type;
 			form.elements.reward_text.value = box.reward_text;
+			form.elements.reward_note.value = box.reward_note || '';
 		}
 		coupon.empty();
 		if (box && box.coupon_id) {
